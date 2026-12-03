@@ -223,3 +223,19 @@ as $$
   left join public.restaurants rs on rs.id = r.restaurant_id
   where tok is not null and length(tok) >= 16 and r.share_token = tok
 $$;
+
+-- Μέλη ομάδας με ιδιότητα (για ταξινόμηση κατά ιεραρχία).
+create or replace function public.team_member_list_v2(tid uuid)
+returns table (user_id uuid, full_name text, email text, kitchen_role text, joined_at timestamptz)
+language plpgsql stable security definer set search_path = ''
+as $$
+begin
+  if not public.is_team_owner(tid) then raise exception 'not allowed' using errcode = '42501'; end if;
+  return query
+    select m.user_id, coalesce(p.full_name, ''), u.email::text, coalesce(p.kitchen_role, ''), m.joined_at
+    from public.team_members m
+    join auth.users u on u.id = m.user_id
+    left join public.profiles p on p.user_id = m.user_id
+    where m.team_id = tid order by m.joined_at;
+end $$;
+grant execute on function public.team_member_list_v2(uuid) to authenticated;

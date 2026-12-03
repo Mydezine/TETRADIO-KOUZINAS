@@ -380,3 +380,20 @@ body.readonly [data-act="share"], body.readonly [data-act="team"] { display: non
 .choice span { color: var(--muted); font-size: .88rem; }
 .choice:hover { border-color: var(--accent); background: var(--accent-soft); }
 @media (max-width: 420px) { .choose { grid-template-columns: 1fr; } }
+
+/* Prep list */
+.prep-comps { display: flex; flex-direction: column; gap: 10px; }
+.prep-comp { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.prep-head { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.prep-head input, .prep-line input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--accent); flex: 0 0 auto; }
+.prep-head span { display: flex; flex-direction: column; min-width: 0; }
+.prep-head b { font-family: var(--f-display); font-size: 1.02rem; }
+.prep-head small { color: var(--muted); font-size: .82rem; }
+.prep-lines { display: flex; flex-direction: column; }
+.prep-line { display: grid; grid-template-columns: auto 90px minmax(0, 1fr); gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--line); cursor: pointer; }
+.prep-line .q { font-family: var(--f-mono); text-align: right; font-variant-numeric: tabular-nums; }
+.prep-line .q small { color: var(--muted); }
+.is-done { opacity: .55; }
+.is-done b, .prep-line.is-done span:last-child { text-decoration: line-through; }
+.role-tag { display: inline-block; width: fit-content; font-size: .72rem; font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 1px 8px; margin: 2px 0; }
+.member-name .role-line { color: var(--accent); font-weight: 600; }

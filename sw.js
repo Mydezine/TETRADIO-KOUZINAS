@@ -1,15 +1,28 @@
 // Keeps the app shell available offline. Recipes themselves always come from Supabase.
-const CACHE = "tetradio-v17";
-const SHELL = ["./", "index.html", "styles.css?v=17", "app.js?v=17", "config.js?v=17", "i18n.js?v=17", "manifest.webmanifest", "logo.png?v=17", "icons/icon-192.png", "icons/apple-touch-icon.png",
+const CACHE = "tetradio-v18";
+const PHOTOS = "tetradio-photos";
+const SHELL = ["./", "index.html", "styles.css?v=18", "app.js?v=18", "config.js?v=18", "i18n.js?v=18", "manifest.webmanifest", "logo.png?v=18", "icons/icon-192.png", "icons/apple-touch-icon.png",
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"];
 
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== PHOTOS).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== "GET" || url.hostname.endsWith("supabase.co")) return;
+  if (e.request.method !== "GET") return;
+  if (url.hostname.endsWith("supabase.co")) {
+    // Recipe photos: keep a copy (keyed without the temporary token) so they show offline.
+    if (!url.pathname.startsWith("/storage/v1/object/sign/")) return;
+    const key = url.origin + url.pathname;
+    e.respondWith(
+      fetch(e.request).then((res) => {
+        if (res.ok || res.type === "opaque") { const copy = res.clone(); caches.open(PHOTOS).then((c) => c.put(key, copy)); }
+        return res;
+      }).catch(() => caches.match(key).then((r) => r || Response.error()))
+    );
+    return;
+  }
   // Network first, so updates show up right away; cache when offline.
   e.respondWith(
     fetch(e.request).then((res) => {
