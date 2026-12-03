@@ -1,18 +1,20 @@
 /* Layout: kitchen "fiche technique" — restaurant rail on the left, recipe sheets on the right; quantities set in mono like an order ticket */
 :root {
-  --bg: #eef2f0;
+  /* Fresh, bright palette taken from the MyRecipes.gr logo: spoon green, chef-hat red. */
+  --bg: #f5f9f0;
   --surface: #ffffff;
-  --sunk: #e3e9e6;
-  --ink: #16201b;
-  --muted: #5b6a63;
-  --line: #d3dcd8;
-  --accent: #1f6b4f;
-  --accent-soft: #dcefe6;
+  --sunk: #ebf3e3;
+  --ink: #18260f;
+  --muted: #55684b;
+  --line: #dbe6d1;
+  --accent: #3b7f12;
+  --accent-soft: #eef8e6;
   --accent-ink: #ffffff;
-  --ticket: #fff3c4;
-  --ticket-ink: #4a3d08;
-  --danger: #b3261e;
-  --danger-soft: #fbe3e1;
+  --red: #b8140f;
+  --ticket: #fff4c2;
+  --ticket-ink: #5a4300;
+  --danger: #b8140f;
+  --danger-soft: #fde8e6;
   --f-display: "Commissioner", "Segoe UI", system-ui, sans-serif;
   --f-body: "Inter", "Segoe UI", system-ui, sans-serif;
   --f-mono: "Roboto Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
@@ -20,9 +22,9 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0e1412; --surface: #161e1a; --sunk: #1d2722; --ink: #e6ece9; --muted: #98a69f;
-    --line: #2a3530; --accent: #63c79c; --accent-soft: #1d3a2e; --accent-ink: #07130d;
-    --ticket: #2f2a14; --ticket-ink: #f2e3a3; --danger: #ff8a80; --danger-soft: #3a1c1a;
+    --bg: #1b2617; --surface: #24321f; --sunk: #2d3d27; --ink: #f1f7ec; --muted: #b2c2a8;
+    --line: #3d4f35; --accent: #86d34b; --accent-soft: #34522a; --accent-ink: #102008; --red: #ff8a7a;
+    --ticket: #3b3316; --ticket-ink: #f6e3a0; --danger: #ff8a7a; --danger-soft: #4a2622;
     color-scheme: dark;
   }
 }
@@ -80,7 +82,7 @@ aside { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); }
 .card h3 { font-size: 1.05rem; font-weight: 700; }
 .card .meta { display: flex; gap: 10px; flex-wrap: wrap; font-size: .82rem; color: var(--muted); }
 .card .meta b { font-family: var(--f-mono); font-weight: 500; color: var(--ink); }
-.tag { display: inline-block; font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; font-weight: 600; color: var(--accent); }
+.tag { display: inline-block; font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; font-weight: 600; color: var(--red); }
 .example { font-size: .7rem; background: var(--ticket); color: var(--ticket-ink); padding: 1px 6px; border-radius: 4px; font-weight: 600; letter-spacing: .03em; }
 
 .empty { border: 1px dashed var(--line); border-radius: var(--r); padding: 36px 20px; text-align: center; color: var(--muted); }
@@ -318,7 +320,7 @@ body.readonly [data-act="share"], body.readonly [data-act="team"] { display: non
 .top-right { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
 .bell-btn { position: relative; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); display: grid; place-items: center; cursor: pointer; }
 .bell-btn:hover { border-color: var(--accent); }
-.badge { position: absolute; top: -3px; right: -3px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: var(--danger); color: #fff; font-size: .7rem; font-weight: 700; display: grid; place-items: center; }
+.badge { position: absolute; top: -3px; right: -3px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: var(--red); color: var(--surface); font-size: .7rem; font-weight: 700; display: grid; place-items: center; }
 .push-box { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: var(--accent-soft); border-radius: 8px; padding: 10px 12px; font-size: .9rem; }
 .push-box span { flex: 1 1 200px; }
 .notif-list { display: flex; flex-direction: column; gap: 4px; max-height: 50vh; overflow-y: auto; }
