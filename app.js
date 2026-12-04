@@ -5,7 +5,7 @@
   const ALLERGENS = ["Γλουτένη", "Καρκινοειδή", "Αυγά", "Ψάρια", "Αράπικα φιστίκια", "Σόγια", "Γάλα", "Ξηροί καρποί", "Σέλινο", "Μουστάρδα", "Σουσάμι", "Θειώδη", "Λούπινο", "Μαλάκια"];
   const UNITS = ["g", "gr", "γρ", "γρ.", "kg", "κιλό", "κιλά", "mg", "ml", "l", "lt", "λτ", "cl", "dl", "τεμ", "τεμ.", "τεμάχια", "κ.σ.", "κσ", "κ.γ.", "κγ", "φλ.", "φλιτζάνι", "φλιτζάνια", "πρέζα", "ματσάκι", "ματσάκια", "σκελίδα", "σκελίδες", "φύλλα", "κλωνάρια", "κλωνάρι", "φέτες", "φέτα", "oz", "lb", "tbsp", "tsp", "cup", "pcs"];
 
-  const S = { restaurants: [], recipes: [], sel: "all", q: "", cat: "", view: "list", id: null, scale: null, edit: null, loaded: false, user: null, isAdmin: false, viewing: null, chefs: null, profile: null, prices: {}, teams: [], order: null, orderQ: "", units: "orig", notifs: [], activity: {} };
+  const S = { restaurants: [], recipes: [], sel: "all", q: "", cat: "", view: "list", id: null, scale: null, edit: null, loaded: false, user: null, isAdmin: false, viewing: null, chefs: null, profile: null, prices: {}, teams: [], order: null, orderQ: "", units: "orig", notifs: [], activity: {}, plan: "free" };
   try { if (localStorage.getItem("units") === "metric") S.units = "metric"; } catch { /* ignore */ }
   // ---------- language (Greek interface, translated to English through i18n.js) ----------
   let LANG = "el";
@@ -109,7 +109,7 @@
     const what = team ? `team-${team.restaurantId}` : `book-${owner}`;
     const [r, p] = await Promise.all([
       team ? sb.from("restaurants").select("*").eq("id", team.restaurantId) : sb.from("restaurants").select("*").eq("user_id", owner).order("name"),
-      team ? sb.from("recipes").select("*").eq("restaurant_id", team.restaurantId).order("title") : sb.from("recipes").select("*").eq("user_id", owner).order("title"),
+      team ? sb.rpc("team_recipes", { tid: team.teamId }) : sb.from("recipes").select("*").eq("user_id", owner).order("title"),
       loadPrices(owner),
     ]);
     if (r.error || p.error) {
@@ -375,12 +375,13 @@
 
   function render() {
     document.body.classList.toggle("readonly", !!S.viewing);
-    document.querySelector(".app").classList.toggle("admin-mode", S.view === "admin" || S.view === "order" || S.view === "prep");
+    document.querySelector(".app").classList.toggle("admin-mode", S.view === "admin" || S.view === "order" || S.view === "prep" || S.view === "plans");
     renderBanner();
     renderRail();
     if (S.view === "admin") renderAdmin();
     else if (S.view === "order") renderOrder();
     else if (S.view === "prep") renderPrep();
+    else if (S.view === "plans") renderPlans();
     else if (S.view === "detail") renderDetail();
     else if (S.view === "form") renderForm();
     else renderList();
@@ -428,6 +429,7 @@
       toast(photoFailed ? "Η συνταγή αποθηκεύτηκε, αλλά η φωτογραφία δεν ανέβηκε. Δοκίμασε ξανά." : "Η συνταγή αποθηκεύτηκε"); render(); window.scrollTo(0, 0);
     } catch (e) {
       btn.disabled = false; btn.textContent = "Αποθήκευση";
+      if (/recipe_limit/.test((e && e.message) || "")) { upgradeDialog("recipes"); return; }
       err.textContent = writeError(e); err.hidden = false;
     }
   }
@@ -479,6 +481,7 @@
   // "+ Νέα συνταγή": first choose between writing it now or uploading a ready one.
   function newRecipe() {
     toggleMenu(false);
+    if (S.plan === "free" && !S.viewing && S.recipes.length >= FREE_RECIPES) { upgradeDialog("recipes"); return; }
     modal(`<h3>Νέα συνταγή</h3>
       <div class="choose">
         <button class="choice" id="chooseWrite"><b>Φτιάξε τώρα</b><span>Γράψε τη συνταγή από την αρχή.</span></button>
@@ -501,6 +504,10 @@
     if (t.dataset.chef) { openChef(t.dataset.chef); return; }
     if (t.dataset.team) { openTeam(t.dataset.team); return; }
     if (t.dataset.act === "units") { setUnits(t.dataset.u); if (S.view === "detail") renderDetail(); return; }
+    if (t.dataset.act === "prep" && !hasPro()) { upgradeDialog("prep"); return; }
+    if (t.dataset.act === "order" && !hasPro()) { upgradeDialog("order"); return; }
+    if (t.dataset.act === "plans") { openPlans(); return; }
+    if (t.dataset.act === "plan-grant" && S.viewing && !S.viewing.team) { planGrantDialog(S.viewing); return; }
     if (t.dataset.act === "prep") { toggleMenu(false); S.prep = null; S.view = "prep"; render(); window.scrollTo(0, 0); return; }
     if (t.dataset.act === "order") { toggleMenu(false); S.order = null; S.view = "order"; render(); window.scrollTo(0, 0); return; }
     if (t.dataset.act === "leave-team") { leaveTeam(); return; }
@@ -987,8 +994,9 @@
   const isPortions = (u) => /μερίδ|μεριδ|άτομ|ατομ|πιάτ|πιατ|portion|serving|plate|τεμ/i.test(u || "");
   function guessPriceUnit(i) { const info = unitInfo(i.unit); return info ? (info.dim === "v" ? "l" : info.dim === "c" ? "τεμ" : "kg") : (i.unit ? "kg" : "τεμ"); }
 
-  const costingOn = () => !!(S.profile && S.profile.show_costing);
+  const costingOn = () => !!(S.profile && S.profile.show_costing) && hasPro();
   async function setCosting(on) {
+    if (on && !hasPro()) { upgradeDialog("costing"); return; }
     try {
       const row = check(await sb.from("profiles").upsert({ user_id: S.user.id, show_costing: on, updated_at: new Date().toISOString() }).select().single());
       S.profile = row; applyCostingUi(); render();
@@ -1180,7 +1188,12 @@
       box.innerHTML = `<div class="empty"><h3>Η συνταγή δεν βρέθηκε</h3>Ο σύνδεσμος μπορεί να έχει σταματήσει να ισχύει. Ζήτα από τον μάγειρα να σου στείλει νέο.</div>`;
       return;
     }
-    const r = fromRec({ ...data, id: "shared" });
+    showPublicRecipe(box, data, null);
+  }
+
+  // Read-only recipe sheet for people without an account (shared link or team code).
+  async function showPublicRecipe(box, data, back) {
+    const r = fromRec({ ...data, id: data.id || "shared" });
     let photoUrl = null;
     if (r.photoPath) { const s = await sb.storage.from(BUCKET).createSignedUrl(r.photoPath, 3600); photoUrl = s.data && s.data.signedUrl; }
     let platingUrl = null;
@@ -1196,7 +1209,7 @@
         r.prepMin ? ["Προετοιμασία", `${r.prepMin}′`] : null,
         r.cookMin ? ["Μαγείρεμα", `${r.cookMin}′`] : null,
       ].filter(Boolean);
-      box.innerHTML = `<article class="sheet">
+      box.innerHTML = `${back ? `<div style="margin-bottom:12px"><button class="btn ghost" id="pubBack">← Πίσω στις συνταγές</button></div>` : ""}<article class="sheet">
         ${photoUrl ? `<div class="hero-photo"><img src="${esc(photoUrl)}" alt=""></div>` : ""}
         <div class="sheet-head"><span class="tag">${esc(r.category || "Άλλο")}</span><h2>${esc(r.title)}</h2>
           <div class="facts">${facts.map(([k, v]) => `<div class="fact"><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("")}</div>
@@ -1211,13 +1224,52 @@
         </div>
         ${componentsHtml(r)}
         ${platingHtml(r, platingUrl ? `<img src="${esc(platingUrl)}" alt="">` : "")}</article>
-        <div class="share-cta">Θέλεις κι εσύ να κρατάς τις συνταγές σου οργανωμένες; <a class="btn primary" href="${esc(appUrl())}">Φτιάξε κι εσύ λογαριασμό στο MyRecipes.gr</a></div>`;
+        ${back ? "" : `<div class="share-cta">Θέλεις κι εσύ να κρατάς τις συνταγές σου οργανωμένες; <a class="btn primary" href="${esc(appUrl())}">Φτιάξε κι εσύ λογαριασμό στο MyRecipes.gr</a></div>`}`;
+      if (back) $("pubBack").addEventListener("click", back);
       const sc = $("scale");
       if (sc) sc.addEventListener("change", () => { const v = parseFloat(sc.value.replace(",", ".")); target = v > 0 ? v : r.yieldQty; paint(); });
       box.querySelectorAll("[data-act=units]").forEach((b) => b.addEventListener("click", () => { setUnits(b.dataset.u); paint(); }));
     };
-    document.title = `${r.title} · MyRecipes.gr`;
-    paint();
+    if (!back) document.title = `${r.title} · MyRecipes.gr`;
+    paint(); window.scrollTo(0, 0);
+  }
+
+  // Team page opened from the team link: asks only for the code, then lists the recipes the chef picked.
+  async function renderTeamGuest(code) {
+    $("authView").hidden = true; $("appView").hidden = true; $("setupView").hidden = true;
+    $("shareView").hidden = false; $("shareSub").textContent = "Ομάδα κουζίνας";
+    const box = $("shareBox");
+    const askCode = (msg) => {
+      box.innerHTML = `<div class="auth"><div class="auth-card"><h2>Ομάδα κουζίνας</h2>
+        <p>Γράψε τον κωδικό της ομάδας που σου έδωσε ο σεφ για να δεις τις συνταγές της. Δεν χρειάζεται λογαριασμός.</p>
+        <form id="guestForm" style="display:flex;flex-direction:column;gap:12px" novalidate>
+          <label class="f">Κωδικός ομάδας<input id="guestCode" class="mono" autocomplete="off" autocapitalize="characters" value="${esc(code || "")}" placeholder="π.χ. K7QX2MPA"></label>
+          ${msg ? `<div class="err">${esc(msg)}</div>` : ""}
+          <button class="btn primary">Άνοιγμα συνταγών</button>
+        </form></div></div>`;
+      $("guestCode").focus();
+      $("guestForm").addEventListener("submit", (ev) => { ev.preventDefault(); const c = $("guestCode").value.trim(); if (c) renderTeamGuest(c); });
+    };
+    if (!code) { askCode(""); return; }
+    box.innerHTML = `<div class="empty"><h3>Φόρτωση συνταγών…</h3></div>`;
+    const { data, error } = await sb.rpc("team_by_code", { code });
+    if (error || !data) { try { localStorage.removeItem("teamCode"); } catch { /* ignore */ } askCode(error ? "Δεν υπάρχει σύνδεση. Δοκίμασε ξανά." : "Δεν βρέθηκε ομάδα με αυτόν τον κωδικό. Έλεγξέ τον με τον σεφ."); return; }
+    try { localStorage.setItem("teamCode", code.trim().toUpperCase()); } catch { /* ignore */ }
+    history.replaceState(null, "", `${location.pathname}?join=${encodeURIComponent(code.trim().toUpperCase())}`);
+    const recipes = data.recipes || [];
+    const list = () => {
+      const role = roleLabel(data.chef_role);
+      box.innerHTML = `<div class="rest-head"><div><h2>${esc(data.team)}</h2>${data.chef_name || role ? `<p>Σεφ: ${esc(data.chef_name || "")}${role ? ` · <span>${esc(role)}</span>` : ""}</p>` : ""}</div>
+          <div class="sheet-actions"><button class="btn ghost" id="guestOther">Άλλος κωδικός</button></div></div>
+        ${recipes.length ? `<div class="grid">${recipes.map((r, i) => `<button class="card" data-gr="${i}"><span class="tag">${esc(r.category || "Άλλο")}</span><h3>${esc(r.title)}</h3>
+          <div class="meta">${r.yield_qty ? `<span>Απόδοση <b>${esc(nf(r.yield_qty, 2))} ${esc(r.yield_unit || "")}</b></span>` : ""}<span><b>${(r.ingredients || []).length}</b> υλικά</span></div></button>`).join("")}</div>`
+          : `<div class="empty"><h3>Δεν υπάρχουν ακόμα συνταγές εδώ</h3>Ο σεφ δεν έχει επιλέξει ακόμα συνταγές για την ομάδα.</div>`}`;
+      box.querySelectorAll("[data-gr]").forEach((b) => b.addEventListener("click", () => showPublicRecipe(box, { ...recipes[+b.dataset.gr], chef_name: data.chef_name, restaurant: data.restaurant }, list)));
+      $("guestOther").addEventListener("click", () => { try { localStorage.removeItem("teamCode"); } catch { /* ignore */ } history.replaceState(null, "", `${location.pathname}?join=`); askCode(""); });
+      window.scrollTo(0, 0);
+    };
+    document.title = `${data.team} · MyRecipes.gr`;
+    list();
   }
   function setUnits(u) { S.units = u === "metric" ? "metric" : "orig"; try { localStorage.setItem("units", S.units); } catch { /* ignore */ } }
 
@@ -1242,31 +1294,42 @@
       if (error) { box.innerHTML = `<p class="err">${esc(writeError(error))}</p>`; return; }
       const team = rows && rows[0];
       if (!team) {
-        box.innerHTML = `<p>Δώσε στην ομάδα σου στο «${esc(rest.name)}» πρόσβαση στις συνταγές αυτού του εστιατορίου. Βλέπουν μόνο αυτές, χωρίς τιμές και κόστος, και δεν μπορούν να τις αλλάξουν.</p>
+        box.innerHTML = `<p>Φτιάξε ομάδα για το «${esc(rest.name)}» και διάλεξε ποιες συνταγές θα βλέπει. Οι μάγειρες μπαίνουν με κωδικό, χωρίς λογαριασμό, και βλέπουν τις συνταγές χωρίς τιμές και κόστος, χωρίς να μπορούν να τις αλλάξουν.</p>
           <div class="form-actions"><button class="btn" data-act="close">Ακύρωση</button><button class="btn primary" id="teamCreate">Δημιουργία ομάδας</button></div>`;
         $("teamCreate").addEventListener("click", async () => {
+          if (!hasKitchen()) { closeModal(); upgradeDialog("team"); return; }
           $("teamCreate").disabled = true;
-          try { check(await sb.from("teams").insert({ restaurant_id: rest.id, name: rest.name, invite_code: inviteCode() })); closeModal(); teamDialog(rest); }
-          catch (e) { $("teamCreate").disabled = false; toast(writeError(e)); }
+          try { check(await sb.from("teams").insert({ restaurant_id: rest.id, name: rest.name, invite_code: inviteCode(), recipe_ids: S.recipes.filter((x) => x.restaurantId === rest.id).map((x) => x.id) })); closeModal(); teamDialog(rest); }
+          catch (e) { $("teamCreate").disabled = false; if (/plan_required/.test((e && e.message) || "")) { closeModal(); upgradeDialog("team"); return; } toast(writeError(e)); }
         });
         return;
       }
       const link = `${appUrl()}?join=${team.invite_code}`;
       const { data: membersRaw } = await sb.rpc("team_member_list_v2", { tid: team.id });
       const members = (membersRaw || []).slice().sort((a, b) => roleRank(a.kitchen_role) - roleRank(b.kitchen_role));
-      box.innerHTML = `<p>Στείλε τον κωδικό ή τον σύνδεσμο στους μάγειρες της ομάδας σου. Αφού μπουν, βλέπουν τις συνταγές του «${esc(rest.name)}», μόνο για ανάγνωση.</p>
+      const picked = new Set(team.recipe_ids || S.recipes.filter((x) => x.restaurantId === rest.id).map((x) => x.id));
+      const pickable = S.recipes.slice().sort((a, b) => (a.restaurantId === rest.id ? 0 : 1) - (b.restaurantId === rest.id ? 0 : 1) || a.title.localeCompare(b.title, "el"));
+      box.innerHTML = `<p>Στείλε τον σύνδεσμο ή τον κωδικό στους μάγειρές σου. Ανοίγουν τις συνταγές που διαλέγεις εδώ με τον κωδικό, <b>χωρίς λογαριασμό</b>, μόνο για ανάγνωση.</p>
         <div class="invite"><small>Κωδικός ομάδας</small><b id="inviteCode">${esc(team.invite_code)}</b></div>
         <div class="form-actions" style="justify-content:flex-start">
           <button class="btn primary" id="teamCopy">Αντιγραφή συνδέσμου</button>
           ${navigator.share ? `<button class="btn" id="teamSend">Αποστολή…</button>` : ""}
           <button class="btn ghost" id="teamNewCode">Νέος κωδικός</button>
         </div>
+        <h4>Συνταγές της ομάδας</h4>
+        <div class="import-list team-pick">${pickable.map((r) => `<label><input type="checkbox" data-tpick="${esc(r.id)}" ${picked.has(r.id) ? "checked" : ""}> <span><b>${esc(r.title)}</b><small>${esc(restName(r.restaurantId))}</small></span></label>`).join("") || '<p class="hint">Δεν έχεις ακόμα συνταγές.</p>'}</div>
+        <div class="form-actions" style="justify-content:flex-start"><button class="btn primary" id="teamPickSave">Αποθήκευση επιλογής</button><span class="hint" id="teamPickCount">${picked.size} επιλεγμένες</span></div>
         <h4>Μέλη (${(members || []).length})</h4>
         <div class="members">${(members || []).map((m) => `<div class="member"><span class="avatar sm initials">${esc(initials(m.full_name || m.email))}</span>
           <span class="member-name"><b>${esc(m.full_name || m.email)}</b>${m.kitchen_role ? `<small class="role-line">${esc(roleLabel(m.kitchen_role))}</small>` : ""}${m.full_name ? `<small>${esc(m.email)}</small>` : ""}</span>
           <button class="btn ghost" data-remove="${esc(m.user_id)}">Αφαίρεση</button></div>`).join("") || '<p class="hint">Δεν έχει μπει κανείς ακόμα.</p>'}</div>
         <div class="form-actions"><button class="btn danger" id="teamEnd">Διάλυση ομάδας</button><button class="btn" data-act="close">Κλείσιμο</button></div>`;
       $("teamCopy").addEventListener("click", () => copyText(link));
+      box.querySelectorAll("[data-tpick]").forEach((cb) => cb.addEventListener("change", () => { $("teamPickCount").textContent = `${box.querySelectorAll("[data-tpick]:checked").length} επιλεγμένες`; }));
+      $("teamPickSave").addEventListener("click", async () => {
+        const ids = [...box.querySelectorAll("[data-tpick]:checked")].map((cb) => cb.dataset.tpick);
+        try { check(await sb.from("teams").update({ recipe_ids: ids }).eq("id", team.id)); toast("Η ομάδα βλέπει πλέον αυτές τις συνταγές"); } catch (e) { toast(writeError(e)); }
+      });
       if ($("teamSend")) $("teamSend").addEventListener("click", () => navigator.share({ title: "MyRecipes.gr", text: tr(`Μπες στην ομάδα κουζίνας «${team.name}» με κωδικό ${team.invite_code}`), url: link }).catch(() => {}));
       $("teamNewCode").addEventListener("click", async () => {
         try { check(await sb.from("teams").update({ invite_code: inviteCode() }).eq("id", team.id)); toast("Ο παλιός κωδικός δεν ισχύει πια"); closeModal(); teamDialog(rest); } catch (e) { toast(writeError(e)); }
@@ -1661,6 +1724,110 @@
     }));
   }
 
+  // ---------- subscriptions (Stripe) ----------
+  const PLANS = {
+    free: { name: "Δωρεάν", rank: 0 },
+    pro: { name: "Pro Μάγειρας", rank: 1 },
+    kitchen: { name: "Κουζίνα", rank: 2 },
+    season: { name: "Σεζόν", rank: 2 },
+  };
+  const FREE_RECIPES = 30;
+  const planName = (p) => (PLANS[p] || PLANS.free).name;
+  const hasPro = () => (PLANS[S.plan] || PLANS.free).rank >= 1;
+  const hasKitchen = () => S.plan === "kitchen" || S.plan === "season";
+  async function loadPlan() {
+    const { data, error } = await sb.rpc("my_plan");
+    if (!error && data) S.plan = data;
+    const b = $("planBtn"); if (b) b.textContent = `Συνδρομή: ${planName(S.plan)}`;
+    applyCostingUi();
+    if (S.view === "detail") renderDetail();
+    return S.plan;
+  }
+  function upgradeDialog(reason) {
+    toggleMenu(false);
+    const why = {
+      recipes: `Το Δωρεάν πακέτο χωράει έως ${FREE_RECIPES} συνταγές. Με το Pro γράφεις όσες θέλεις.`,
+      costing: "Η κοστολόγηση πιάτων είναι στο πακέτο Pro.",
+      prep: "Η προετοιμασία βάρδιας είναι στο πακέτο Pro.",
+      order: "Η λίστα παραγγελίας είναι στο πακέτο Pro.",
+      team: "Οι ομάδες κουζίνας είναι στα πακέτα Κουζίνα και Σεζόν.",
+    }[reason] || "Αυτό είναι σε πληρωμένο πακέτο.";
+    modal(`<h3>Αναβάθμιση πακέτου</h3><p>${esc(why)}</p>
+      <div class="form-actions"><button class="btn" data-act="close">Όχι τώρα</button><button class="btn primary" id="upgradeGo">Δες τα πακέτα</button></div>`, () => {
+      $("upgradeGo").addEventListener("click", () => { closeModal(); openPlans(); });
+    });
+  }
+  function openPlans() { toggleMenu(false); S.viewing = null; S.view = "plans"; render(); window.scrollTo(0, 0); loadPlan().then(() => { if (S.view === "plans") renderPlans(); }); }
+  async function startCheckout(plan, period, btn) {
+    if (btn) { btn.disabled = true; btn.textContent = "Μεταφορά στην πληρωμή…"; }
+    try {
+      const { data, error } = await sb.functions.invoke("billing", { body: { action: "checkout", plan, period } });
+      if (error || !data || !data.url) {
+        let code = ""; try { code = (await error.context.json()).error; } catch { /* ignore */ }
+        throw new Error(code === "not_configured" ? "Οι πληρωμές δεν έχουν ενεργοποιηθεί ακόμα. Δοκίμασε σε λίγο." : "Δεν άνοιξε η σελίδα πληρωμής. Δοκίμασε ξανά.");
+      }
+      location.href = data.url;
+    } catch (e) { toast(e.message); if (btn) { btn.disabled = false; renderPlans(); } }
+  }
+  async function openPortal(btn) {
+    if (btn) btn.disabled = true;
+    const { data, error } = await sb.functions.invoke("billing", { body: { action: "portal" } });
+    if (error || !data || !data.url) { toast("Δεν άνοιξε η διαχείριση συνδρομής. Δοκίμασε ξανά."); if (btn) btn.disabled = false; return; }
+    location.href = data.url;
+  }
+  function renderPlans() {
+    const cur = S.plan || "free";
+    const card = (key, price, per, features, actions) => `<div class="plan ${cur === key ? "current" : ""}">
+      ${cur === key ? `<span class="plan-badge">Το πακέτο σου</span>` : ""}
+      <h3>${esc(planName(key))}</h3>
+      <div class="plan-price"><b>${esc(price)}</b>${per ? `<small>${esc(per)}</small>` : ""}</div>
+      <ul>${features.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>
+      <div class="plan-actions">${actions}</div></div>`;
+    const paid = cur !== "free";
+    const btn = (plan, period, label, primary) => cur === plan && plan !== "season" ? "" : `<button class="btn ${primary ? "primary" : ""}" data-buy="${plan}" data-period="${period || ""}">${esc(label)}</button>`;
+    main.innerHTML = `<div class="rest-head"><div><h2>Συνδρομή</h2><p>Τώρα έχεις: <b>${esc(planName(cur))}</b>${S.isAdmin ? " · ως διαχειριστής έχεις όλα τα πακέτα δωρεάν" : ""}.</p></div>
+        <div class="sheet-actions">${paid && !S.isAdmin ? `<button class="btn" id="portalBtn">Διαχείριση συνδρομής</button>` : ""}<button class="btn ghost" data-act="back">← Πίσω στις συνταγές</button></div></div>
+      <div class="plans">
+        ${card("free", "0 €", "", [`Έως ${FREE_RECIPES} συνταγές`, "Φωτογραφίες, συνταγές συστατικών, στήσιμο", "Κοινοποίηση συνταγής", "Λειτουργία χωρίς ίντερνετ"], "")}
+        ${card("pro", "3,99 €", "/μήνα ή 29 €/χρόνο", ["Απεριόριστες συνταγές", "Κοστολόγηση και food cost", "Προετοιμασία βάρδιας", "Λίστα παραγγελίας"], btn("pro", "month", "Μηνιαία 3,99 €", true) + btn("pro", "year", "Ετήσια 29 €"))}
+        ${card("kitchen", "19 €", "/μήνα", ["Όλα του Pro", "Ομάδα κουζίνας με κωδικό", "Ο σεφ διαλέγει τι βλέπει η ομάδα", "Ειδοποιήσεις ομάδας"], btn("kitchen", "month", "Επιλογή Κουζίνα", true))}
+        ${card("season", "99 €", "Απρίλιος–Οκτώβριος", ["Όλα της Κουζίνας", "Πληρώνεις μόνο για τη σεζόν", "Χωρίς αυτόματη ανανέωση"], btn("season", "", "Αγορά σεζόν", true))}
+      </div>
+      <p class="hint">Οι τιμές περιλαμβάνουν ΦΠΑ. Η πληρωμή γίνεται με κάρτα στην ασφαλή σελίδα του Stripe. Τη συνδρομή την ακυρώνεις όποτε θέλεις από τη «Διαχείριση συνδρομής».</p>`;
+    main.querySelectorAll("[data-buy]").forEach((b) => b.addEventListener("click", () => startCheckout(b.dataset.buy, b.dataset.period, b)));
+    if ($("portalBtn")) $("portalBtn").addEventListener("click", (e) => openPortal(e.target));
+  }
+  async function afterCheckout(result) {
+    history.replaceState(null, "", location.pathname);
+    if (result === "cancel") { toast("Η πληρωμή ακυρώθηκε. Δεν χρεώθηκες."); return; }
+    toast("Ευχαριστούμε! Ενεργοποιούμε το πακέτο σου…");
+    const before = S.plan;
+    for (let i = 0; i < 10; i++) {
+      await new Promise((r) => setTimeout(r, 2000));
+      if ((await loadPlan()) !== before) { toast(`Ενεργοποιήθηκε: ${planName(S.plan)}`); render(); return; }
+    }
+  }
+  // Admin: give or change a chef's plan.
+  function planGrantDialog(chef) {
+    modal(`<h3>Πακέτο για ${esc(chef.name || chef.email)}</h3>
+      <p>Τώρα: <b>${esc(planName(chef.plan || "free"))}</b>${chef.planUntil ? ` έως ${esc(new Date(chef.planUntil).toLocaleDateString(LOCALE))}` : ""}${chef.planGranted ? " (δώρο)" : ""}.</p>
+      <form id="grantForm" style="display:flex;flex-direction:column;gap:12px" novalidate>
+        <label class="f">Πακέτο<select id="grantPlan">${Object.keys(PLANS).map((k) => `<option value="${k}" ${k === (chef.plan || "free") ? "selected" : ""}>${esc(planName(k))}</option>`).join("")}</select></label>
+        <label class="f">Ισχύει έως <span class="hint">Άφησέ το κενό για πάντα.</span><input id="grantUntil" type="date"></label>
+        <div class="form-actions"><button type="button" class="btn" data-act="close">Ακύρωση</button><button class="btn primary">Αποθήκευση</button></div>
+      </form>`, () => {
+      $("grantForm").addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const until = $("grantUntil").value ? new Date($("grantUntil").value + "T23:59:59").toISOString() : null;
+        const { error } = await sb.rpc("admin_set_plan", { uid: chef.id, new_plan: $("grantPlan").value, until });
+        if (error) { toast(writeError(error)); return; }
+        chef.plan = $("grantPlan").value; chef.planUntil = until; chef.planGranted = true;
+        const c = (S.chefs || []).find((x) => x.id === chef.id); if (c) { c.plan = chef.plan; c.plan_until = until; c.plan_granted = true; }
+        closeModal(); toast("Το πακέτο άλλαξε"); render();
+      });
+    });
+  }
+
   // ---------- menu: backup, import, install, logout ----------
   function toggleMenu(open) { $("menu").hidden = !open; $("menuBtn").setAttribute("aria-expanded", String(open)); }
   $("menuBtn").addEventListener("click", () => toggleMenu($("menu").hidden));
@@ -1782,6 +1949,7 @@
     $("authView").hidden = true; $("appView").hidden = false;
     $("whoEmail").textContent = (S.user && S.user.email) || "";
     renderMenuButton(); render(); loadAll(); checkAdmin(); loadProfile(); loadTeams(); loadNotifs(); startActivity();
+    loadPlan().then(() => { if (BILLING) { afterCheckout(BILLING); BILLING = null; } });
     let pending = null; try { pending = localStorage.getItem("pendingJoin"); localStorage.removeItem("pendingJoin"); } catch { /* ignore */ }
     if (pending) setTimeout(() => joinDialog(pending), 600);
   }
@@ -1927,11 +2095,11 @@
       return;
     }
     b.innerHTML = `<span class="banner-who">${avatarHtml(S.viewing.avatar, S.viewing.name || S.viewing.email, "avatar sm")}<span>Συνταγές: <b>${esc(S.viewing.name || S.viewing.email)}</b> · μόνο ανάγνωση</span></span>
-      <span class="banner-actions"><button class="btn" data-act="admin">← Όλοι οι μάγειρες</button><button class="btn ghost" data-act="my-notebook">Οι δικές μου συνταγές</button></span>`;
+      <span class="banner-actions"><button class="btn" data-act="plan-grant">Πακέτο: ${esc(planName(S.viewing.plan || "free"))}</button><button class="btn" data-act="admin">← Όλοι οι μάγειρες</button><button class="btn ghost" data-act="my-notebook">Οι δικές μου συνταγές</button></span>`;
   }
   async function openAdmin() {
     S.viewing = null; S.view = "admin"; S.chefs = null; render(); window.scrollTo(0, 0);
-    const [{ data, error }, act] = await Promise.all([sb.rpc("admin_chef_list_v2"), sb.rpc("admin_activity")]);
+    const [{ data, error }, act] = await Promise.all([sb.rpc("admin_chef_list_v3"), sb.rpc("admin_activity")]);
     if (error) { S.chefs = []; notice("Δεν φόρτωσε η λίστα μαγείρων. Ανανέωσε τη σελίδα."); }
     else S.chefs = data || [];
     S.activity = {}; ((act && act.data) || []).forEach((a) => { S.activity[a.user_id] = a.last_seen_at; });
@@ -1948,7 +2116,7 @@
     const chef = (S.chefs || []).find((c) => c.id === id);
     if (!chef) return;
     if (chef.id === S.user.id) { S.viewing = null; }
-    else S.viewing = { id: chef.id, email: chef.email, name: chef.full_name, avatar: chef.avatar_path };
+    else S.viewing = { id: chef.id, email: chef.email, name: chef.full_name, avatar: chef.avatar_path, plan: chef.plan, planUntil: chef.plan_until, planGranted: chef.plan_granted };
     S.view = "list"; S.sel = "all"; S.q = ""; S.cat = ""; S.loaded = false; S.recipes = []; S.restaurants = [];
     render(); loadAll(); window.scrollTo(0, 0);
   }
@@ -1967,6 +2135,7 @@
         ${avatarHtml(c.avatar_path, c.full_name || c.email, "avatar")}
         <span class="chef-main"><b>${esc(c.full_name || c.email)}</b>${c.id === S.user.id ? ' <span class="example">ΕΣΥ</span>' : ""}
           ${c.kitchen_role ? `<span class="role-tag">${esc(roleLabel(c.kitchen_role))}</span>` : ""}
+          ${c.plan && c.plan !== "free" ? `<span class="plan-tag">${esc(planName(c.plan))}${c.plan_granted ? " · δώρο" : ""}</span>` : ""}
           ${c.full_name ? `<small>${esc(c.email)}</small>` : ""}
           <small class="${isOnline(S.activity[c.id]) ? "online" : ""}">${isOnline(S.activity[c.id]) ? "● Online τώρα" : "Ενεργός " + esc(relTime(S.activity[c.id] || c.last_sign_in_at))}</small>
           <small>Μέλος από ${esc(fmtDate(c.created_at))}</small></span>
@@ -1977,19 +2146,18 @@
   }
 
   const params = new URLSearchParams(location.search);
-  const SHARE = params.get("share");
-  if (params.get("join")) {
-    try { localStorage.setItem("pendingJoin", params.get("join")); } catch { /* ignore */ }
-    history.replaceState(null, "", location.pathname);
-  }
-  if (SHARE) renderSharePage(SHARE);
+  let BILLING = params.get("billing");
+  const JOIN = params.has("join");
+  const SHARE = params.get("share") || (JOIN ? "team" : null);
+  if (JOIN) { let c = params.get("join"); if (!c) { try { c = localStorage.getItem("teamCode") || ""; } catch { c = ""; } } renderTeamGuest(c); }
+  else if (SHARE) renderSharePage(SHARE);
 
   sb.auth.onAuthStateChange((event, session) => {
     if (SHARE) return;
     if (event === "PASSWORD_RECOVERY") { S.user = session && session.user; showAuth("reset"); return; }
     const uid = session && session.user && session.user.id;
     if (uid && (!S.user || S.user.id !== uid)) {
-      S.user = session.user; S.restaurants = []; S.recipes = []; S.loaded = false; S.view = "list"; S.sel = "all"; S.viewing = null; S.isAdmin = false; S.chefs = null; S.profile = null; profilePrompted = false; S.teams = []; S.order = null; S.prep = null; S.prices = {}; S.notifs = []; $("adminBtn").hidden = true;
+      S.user = session.user; S.restaurants = []; S.recipes = []; S.loaded = false; S.view = "list"; S.sel = "all"; S.viewing = null; S.isAdmin = false; S.chefs = null; S.profile = null; profilePrompted = false; S.teams = []; S.order = null; S.prep = null; S.prices = {}; S.notifs = []; S.plan = "free"; $("adminBtn").hidden = true;
       if (authMode !== "reset" || $("authView").hidden) setTimeout(showApp, 0);
     } else if (!uid && !navigator.onLine && !S.user) {
       let saved = null;
