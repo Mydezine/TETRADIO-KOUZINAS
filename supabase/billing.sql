@@ -179,3 +179,8 @@ as $$
       where s.user_id = uid and s.status in ('active', 'trialing') and (s.period_end is null or s.period_end > now())), 'free')
   end
 $$;
+
+-- ---------- Αγαπημένα και ετικέτες ----------
+alter table public.recipes add column if not exists favorite boolean not null default false;
+alter table public.recipes add column if not exists tags text[] not null default '{}';
+-- (team_by_code και team_recipes επιστρέφουν πλέον και το πεδίο 'tags'.)

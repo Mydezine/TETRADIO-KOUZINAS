@@ -323,6 +323,20 @@ window.I18N_EN = {
     "190 g ταχίνι\n40 g σόγια\n60 g χυμός λάιμ": "190 g tahini\n40 g soy sauce\n60 g lime juice",
     "Χτυπάμε όλα τα υλικά στο thermomix": "Blend everything in the Thermomix",
     "συνταγή ↓": "recipe ↓",
+    // favorites, tags
+    "★ Αγαπημένα": "★ Favorites", "✕ Καθαρισμός": "✕ Clear", "★ Αγαπημένη": "★ Favorite", "☆ Αγαπημένη": "☆ Favorite",
+    "Προσθήκη στα αγαπημένα": "Add to favorites", "Αφαίρεση από τα αγαπημένα": "Remove from favorites",
+    "Ετικέτες": "Tags", "Χωρισμένες με κόμμα, π.χ. μενού χειμώνα, catering": "Separated by commas, e.g. winter menu, catering",
+    "μενού χειμώνα, vegan": "winter menu, vegan",
+    // kitchen mode
+    "Λειτουργία κουζίνας": "Kitchen mode", "Η οθόνη μένει ανοιχτή": "Screen stays on",
+    "Μικρότερα γράμματα": "Smaller text", "Μεγαλύτερα γράμματα": "Larger text", "Κλείσιμο χρονομέτρου": "Close timer",
+    "Τέλος!": "Done!", "Ξετσέκαρε όλα": "Uncheck all", "Στήσιμο": "Plating",
+    "Τα χρονόμετρα συνεχίζουν· ξαναμπές στη λειτουργία κουζίνας για να τα δεις.": "Timers keep running; open kitchen mode again to see them.",
+    // fiche
+    "Fiche / PDF": "Fiche / PDF", "Ημερομηνία": "Date", "Αλλεργιογόνα:": "Allergens:", "Πιάτο:": "Plate:",
+    // multi import
+    "Δεν βρήκα συνταγές σε αυτά τα αρχεία. Δοκίμασε .docx ή κείμενο με επικεφαλίδες «Υλικά» και «Εκτέλεση».": "No recipes found in these files. Try .docx or text with “Ingredients” and “Method” headings.",
     // subscriptions
     "Συνδρομή": "Subscription",
     "Τώρα έχεις:": "You have:",
@@ -455,6 +469,11 @@ window.I18N_EN = {
     [/^(.+) \(αντίγραφο\)$/, "$1 (copy)"],
     [/^Μπες στην ομάδα κουζίνας «(.+)» με κωδικό (.+)$/, "Join the kitchen team “$1” with code $2"],
     [/^Συνταγή: (.+)$/, "Recipe: $1"],
+    [/^Επιλέχθηκαν (\d+) αρχεία$/, "$1 files selected"],
+    [/^Διαβάζω (\d+) από (\d+)…$/, "Reading $1 of $2…"],
+    [/^Δεν διαβάστηκαν: (.+)$/, "Couldn't read: $1"],
+    [/^⏱ (.+): τέλος χρόνου$/, "⏱ $1: time's up"],
+    [/^Fiche technique · (.*)$/, "Fiche technique · $1"],
     [/^Συνδρομή: (.+)$/, "Subscription: $1"],
     [/^Πακέτο: (.+)$/, "Plan: $1"],
     [/^Τώρα έχεις: (.+)$/, "You have: $1"],

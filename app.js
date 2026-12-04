@@ -5,7 +5,7 @@
   const ALLERGENS = ["Γλουτένη", "Καρκινοειδή", "Αυγά", "Ψάρια", "Αράπικα φιστίκια", "Σόγια", "Γάλα", "Ξηροί καρποί", "Σέλινο", "Μουστάρδα", "Σουσάμι", "Θειώδη", "Λούπινο", "Μαλάκια"];
   const UNITS = ["g", "gr", "γρ", "γρ.", "kg", "κιλό", "κιλά", "mg", "ml", "l", "lt", "λτ", "cl", "dl", "τεμ", "τεμ.", "τεμάχια", "κ.σ.", "κσ", "κ.γ.", "κγ", "φλ.", "φλιτζάνι", "φλιτζάνια", "πρέζα", "ματσάκι", "ματσάκια", "σκελίδα", "σκελίδες", "φύλλα", "κλωνάρια", "κλωνάρι", "φέτες", "φέτα", "oz", "lb", "tbsp", "tsp", "cup", "pcs"];
 
-  const S = { restaurants: [], recipes: [], sel: "all", q: "", cat: "", view: "list", id: null, scale: null, edit: null, loaded: false, user: null, isAdmin: false, viewing: null, chefs: null, profile: null, prices: {}, teams: [], order: null, orderQ: "", units: "orig", notifs: [], activity: {}, plan: "free" };
+  const S = { restaurants: [], recipes: [], sel: "all", q: "", cat: "", view: "list", id: null, scale: null, edit: null, loaded: false, user: null, isAdmin: false, viewing: null, chefs: null, profile: null, prices: {}, teams: [], order: null, orderQ: "", units: "orig", notifs: [], activity: {}, plan: "free", favOnly: false, tag: "" };
   try { if (localStorage.getItem("units") === "metric") S.units = "metric"; } catch { /* ignore */ }
   // ---------- language (Greek interface, translated to English through i18n.js) ----------
   let LANG = "el";
@@ -82,13 +82,14 @@
     ingredients: r.ingredients || [], steps: r.steps || [], allergens: r.allergens || [], notes: r.notes || "", createdAt: r.created_at,
     plate: r.plate || "", platingSteps: r.plating_steps || [], platingPhotoPath: r.plating_photo_path || null,
     components: Array.isArray(r.components) ? r.components : [],
+    favorite: !!r.favorite, tags: Array.isArray(r.tags) ? r.tags : [],
     photoPath: r.photo_path || null, sellPrice: r.sell_price != null ? Number(r.sell_price) : null, shareToken: r.share_token || null,
   });
   const toRec = (d) => ({
     restaurant_id: d.restaurantId || null, title: d.title, category: d.category || "Άλλο",
     yield_qty: d.yieldQty ?? null, yield_unit: d.yieldUnit || "", prep_min: d.prepMin != null ? Math.round(d.prepMin) : null, cook_min: d.cookMin != null ? Math.round(d.cookMin) : null,
     ingredients: d.ingredients || [], steps: d.steps || [], allergens: d.allergens || [], notes: d.notes || "", updated_at: new Date().toISOString(),
-    plate: d.plate || "", plating_steps: d.platingSteps || [], components: d.components || [],
+    plate: d.plate || "", plating_steps: d.platingSteps || [], components: d.components || [], tags: d.tags || [],
   });
 
   // ---------- offline: the last data that loaded is kept on the device ----------
@@ -183,10 +184,29 @@
     return S.recipes.filter((r) => {
       if (S.sel !== "all" && (r.restaurantId || "") !== S.sel) return false;
       if (S.cat && r.category !== S.cat) return false;
+      if (S.favOnly && !r.favorite) return false;
+      if (S.tag && !(r.tags || []).includes(S.tag)) return false;
       if (!q) return true;
-      const hay = [r.title, r.category, r.notes, restName(r.restaurantId), ...(r.ingredients || []).map((i) => i.name)].join(" ").toLowerCase();
+      const hay = [r.title, r.category, r.notes, restName(r.restaurantId), ...(r.tags || []), ...(r.ingredients || []).map((i) => i.name)].join(" ").toLowerCase();
       return hay.includes(q);
     });
+  }
+
+  function allTags() { const set = new Set(); S.recipes.forEach((r) => (r.tags || []).forEach((t) => set.add(t))); return [...set].sort((a, b) => a.localeCompare(b, "el")); }
+  function filterChips() {
+    const tags = allTags();
+    if (!tags.length && !S.recipes.some((r) => r.favorite) && !S.favOnly) return "";
+    return `<div class="chips">
+      <button class="chip ${S.favOnly ? "on" : ""}" data-act="fav-filter">★ Αγαπημένα</button>
+      ${tags.map((t) => `<button class="chip ${S.tag === t ? "on" : ""}" data-tagf="${esc(t)}">#${esc(t)}</button>`).join("")}
+      ${S.favOnly || S.tag ? `<button class="chip ghost" data-act="clear-filters">✕ Καθαρισμός</button>` : ""}
+    </div>`;
+  }
+  async function toggleFavorite(id) {
+    const r = S.recipes.find((x) => x.id === id); if (!r || S.viewing) return;
+    r.favorite = !r.favorite; render();
+    try { check(await sb.from("recipes").update({ favorite: r.favorite }).eq("id", id)); }
+    catch (e) { r.favorite = !r.favorite; render(); toast(writeError(e)); }
   }
 
   function renderList() {
@@ -201,18 +221,19 @@
     const tools = `<div class="toolbar">
       <input type="search" id="q" placeholder="Αναζήτηση συνταγής ή υλικού…" value="${esc(S.q)}" aria-label="Αναζήτηση">
       <select id="cat" aria-label="Κατηγορία"><option value="">Όλες οι κατηγορίες</option>${CATS.map((c) => `<option ${S.cat === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>
-    </div>`;
+    </div>${filterChips()}`;
     let body;
     if (!S.loaded) body = `<div class="empty"><h3>Φόρτωση συνταγών…</h3></div>`;
     else if (!S.recipes.length && S.viewing) body = `<div class="empty"><h3>Δεν υπάρχουν ακόμα συνταγές εδώ</h3></div>`;
     else if (!S.recipes.length) body = `<div class="empty"><h3>Δεν έχεις γράψει ακόμα καμία συνταγή</h3>Πρόσθεσε πρώτα τα εστιατόρια που έχεις δουλέψει και μετά γράψε τις συνταγές σου.<br>Οι άλλοι μάγειρες δεν βλέπουν τις συνταγές σου.<br><button class="btn primary" data-act="new">+ Νέα συνταγή</button></div>`;
-    else if (!list.length) body = `<div class="empty"><h3>Καμία συνταγή εδώ</h3>${S.q || S.cat ? "Δοκίμασε άλλη αναζήτηση ή κατηγορία." : "Δεν υπάρχουν ακόμα συνταγές σε αυτό το εστιατόριο."}<br><button class="btn primary" data-act="new">+ Νέα συνταγή</button></div>`;
+    else if (!list.length) body = `<div class="empty"><h3>Καμία συνταγή εδώ</h3>${S.q || S.cat || S.favOnly || S.tag ? "Δοκίμασε άλλη αναζήτηση ή κατηγορία." : "Δεν υπάρχουν ακόμα συνταγές σε αυτό το εστιατόριο."}<br><button class="btn primary" data-act="new">+ Νέα συνταγή</button></div>`;
     else body = `<div class="grid">${list.map((r) => {
       const t = (r.prepMin || 0) + (r.cookMin || 0);
       return `<button class="card ${r.photoPath ? "has-photo" : ""}" data-open="${esc(r.id)}">
         ${r.photoPath ? `<span class="card-photo">${photoImg(thumbOf(r.photoPath))}</span>` : ""}
-        <span class="tag">${esc(r.category || "Άλλο")}</span>
+        <span class="card-top"><span class="tag">${esc(r.category || "Άλλο")}</span>${S.viewing ? (r.favorite ? '<span class="fav on" aria-hidden="true">★</span>' : "") : `<span class="fav ${r.favorite ? "on" : ""}" data-fav="${esc(r.id)}" role="button" aria-label="${r.favorite ? "Αφαίρεση από τα αγαπημένα" : "Προσθήκη στα αγαπημένα"}">${r.favorite ? "★" : "☆"}</span>`}</span>
         <h3>${esc(r.title)}</h3>
+        ${(r.tags || []).length ? `<span class="card-tags">${r.tags.map((t) => `<span>#${esc(t)}</span>`).join("")}</span>` : ""}
         <div class="meta">${S.sel === "all" ? `<span>${esc(restName(r.restaurantId))}</span>` : ""}
           ${r.yieldQty ? `<span>Απόδοση <b>${esc(nf(r.yieldQty, 2))} ${esc(r.yieldUnit || "")}</b></span>` : ""}
           ${t ? `<span><b>${t}′</b></span>` : ""}
@@ -286,6 +307,9 @@
         <div class="facts">${facts.map(([k, v]) => `<div class="fact"><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("")}</div>
         ${(r.allergens || []).length ? `<div class="allergens" aria-label="Αλλεργιογόνα">${r.allergens.map((a) => `<span>${esc(a)}</span>`).join("")}</div>` : ""}
         <div class="sheet-actions">
+          <button class="btn primary" data-act="kitchen">Λειτουργία κουζίνας</button>
+          <button class="btn" data-act="fiche">Fiche / PDF</button>
+          ${S.viewing ? "" : `<button class="btn fav-btn ${r.favorite ? "on" : ""}" data-act="fav-detail">${r.favorite ? "★ Αγαπημένη" : "☆ Αγαπημένη"}</button>`}
           <button class="btn" data-act="edit">Επεξεργασία</button>
           <button class="btn" data-act="share">${r.shareToken ? "Κοινοποιημένη ✓" : "Κοινοποίηση"}</button>
           <button class="btn" data-act="dup">Αντιγραφή</button>
@@ -334,6 +358,7 @@
       </div>
       <div class="row">
         <label class="f">Εστιατόριο<select id="f-rest">${restOpts}</select></label>
+        <label class="f">Ετικέτες <span class="hint">Χωρισμένες με κόμμα, π.χ. μενού χειμώνα, catering</span><input id="f-tags" list="tagList" value="${esc((e.tags || []).join(", "))}" placeholder="μενού χειμώνα, vegan"><datalist id="tagList">${allTags().map((t) => `<option value="${esc(t)}"></option>`).join("")}</datalist></label>
         <label class="f">Κατηγορία<select id="f-cat">${CATS.map((c) => `<option ${(e.category || "Κυρίως κρεατικά") === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
       </div>
       <div class="row">
@@ -409,6 +434,7 @@
       notes: $("f-notes").value.trim(),
       plate: $("f-plate").value.trim(),
       platingSteps: $("f-plating").value.split("\n").map((x) => x.trim()).filter(Boolean),
+      tags: [...new Set($("f-tags").value.split(",").map((x) => x.trim().replace(/^#/, "")).filter(Boolean))].slice(0, 12),
       components: [...document.querySelectorAll("#compList .comp-edit")].map((el) => ({
         name: el.querySelector(".comp-name").value.trim(),
         ingredients: parseIngredients(el.querySelector(".comp-ings").value),
@@ -499,8 +525,15 @@
 
   document.addEventListener("click", (e) => {
     if (!e.target.closest(".menu-wrap")) toggleMenu(false);
-    const t = e.target.closest("[data-sel],[data-open],[data-act],[data-chef],[data-team]");
+    const t = e.target.closest("[data-fav],[data-tagf],[data-sel],[data-open],[data-act],[data-chef],[data-team]");
     if (!t || t.closest("#overlay")) return;
+    if (t.dataset.fav) { e.preventDefault(); toggleFavorite(t.dataset.fav); return; }
+    if (t.dataset.tagf !== undefined) { S.tag = S.tag === t.dataset.tagf ? "" : t.dataset.tagf; renderList(); return; }
+    if (t.dataset.act === "fav-filter") { S.favOnly = !S.favOnly; renderList(); return; }
+    if (t.dataset.act === "clear-filters") { S.favOnly = false; S.tag = ""; renderList(); return; }
+    if (t.dataset.act === "fav-detail") { toggleFavorite(S.id); return; }
+    if (t.dataset.act === "kitchen") { openKitchen(); return; }
+    if (t.dataset.act === "fiche") { const rr = S.recipes.find((x) => x.id === S.id); if (rr) printFiche(rr, { chef: S.viewing ? (S.viewing.ownerName || S.viewing.name) : (S.profile && S.profile.full_name), role: S.viewing ? "" : roleLabel(S.profile && S.profile.kitchen_role), restaurant: restName(rr.restaurantId) }); return; }
     if (t.dataset.chef) { openChef(t.dataset.chef); return; }
     if (t.dataset.team) { openTeam(t.dataset.team); return; }
     if (t.dataset.act === "units") { setUnits(t.dataset.u); if (S.view === "detail") renderDetail(); return; }
@@ -837,17 +870,18 @@
         ${ai ? `<label class="btn" for="imp-camera">Φωτογραφία</label>` : ""}
         <label class="btn" for="imp-file">${ai ? "Αρχείο (PDF, Word, κείμενο)" : "Αρχείο (Word, κείμενο)"}</label>
         <input type="file" id="imp-camera" accept="image/*" capture="environment" hidden>
-        <input type="file" id="imp-file" accept="${ai ? "image/*,application/pdf,.pdf," : ""}.docx,.txt,.md,text/plain" hidden>
+        <input type="file" id="imp-file" multiple accept="${ai ? "image/*,application/pdf,.pdf," : ""}.docx,.txt,.md,text/plain" hidden>
       </div>
       <div id="imp-chosen" class="hint" hidden></div>
       <label class="f">ή επικόλλησε το κείμενο<textarea id="imp-text" rows="6" placeholder="Μουσακάς&#10;Υλικά&#10;1,5 kg μελιτζάνες&#10;…&#10;Εκτέλεση&#10;…"></textarea></label>
       <div id="imp-err" class="err" hidden></div>
       <div id="imp-status" class="ok" hidden></div>
       <div class="form-actions"><button class="btn" data-act="close">Ακύρωση</button><button class="btn primary" id="imp-go">Μετατροπή σε συνταγή</button></div>`, () => {
-      let chosen = null;
+      let chosen = null, files = [];
       const pick = (ev) => {
-        chosen = ev.target.files[0] || null; ev.target.value = "";
-        const c = $("imp-chosen"); c.hidden = !chosen; c.textContent = chosen ? `Επιλέχθηκε: ${chosen.name}` : "";
+        files = [...ev.target.files]; chosen = files[0] || null; ev.target.value = "";
+        const c = $("imp-chosen"); c.hidden = !chosen;
+        c.textContent = files.length > 1 ? `Επιλέχθηκαν ${files.length} αρχεία` : chosen ? `Επιλέχθηκε: ${chosen.name}` : "";
       };
       $("imp-camera").addEventListener("change", pick);
       $("imp-file").addEventListener("change", pick);
@@ -857,6 +891,17 @@
         let text = $("imp-text").value.trim();
         if (!chosen && !text) { err.textContent = "Διάλεξε φωτογραφία ή αρχείο, ή επικόλλησε το κείμενο της συνταγής."; err.hidden = false; return; }
         go.disabled = true; status.hidden = false; status.textContent = "Διαβάζω τη συνταγή… Μπορεί να πάρει έως ένα λεπτό.";
+        if (files.length > 1) {
+          // Many files: read each one, keep going past files that fail, then review everything together.
+          const all = [], failed = [];
+          for (let k = 0; k < files.length; k++) {
+            status.textContent = `Διαβάζω ${k + 1} από ${files.length}…`;
+            try { (await readImportFile(files[k], ai)).forEach((r) => all.push(r)); } catch { failed.push(files[k].name); }
+          }
+          go.disabled = false; status.hidden = true;
+          if (!all.length) { err.textContent = "Δεν βρήκα συνταγές σε αυτά τα αρχεία. Δοκίμασε .docx ή κείμενο με επικεφαλίδες «Υλικά» και «Εκτέλεση»."; err.hidden = false; return; }
+          closeModal(); reviewImported(all, failed); return;
+        }
         try {
           const body = {};
           if (chosen) {
@@ -895,7 +940,24 @@
     });
   }
 
-  function reviewImported(list) {
+  // Reads one file (Word, text, or with smart reading also photo/PDF) into recipes.
+  async function readImportFile(file, ai) {
+    const name = file.name.toLowerCase();
+    let text = "";
+    const body = {};
+    if (file.type.startsWith("image/")) { if (!ai) throw new Error("no_ai"); body.file = { media_type: "image/jpeg", data: await fileToBase64(await resizeImage(file, 2000, 0.85)) }; }
+    else if (file.type === "application/pdf" || name.endsWith(".pdf")) { if (!ai) throw new Error("no_ai"); body.file = { media_type: "application/pdf", data: await fileToBase64(file) }; }
+    else if (name.endsWith(".docx")) { const m = await loadMammoth(); text = (await m.extractRawText({ arrayBuffer: await file.arrayBuffer() })).value; }
+    else if (name.endsWith(".doc")) throw new Error("old_doc");
+    else text = await file.text();
+    if (text) body.text = text;
+    let result = ai ? await readWithAi(body) : { fallback: true };
+    if (result.fallback) result = { recipes: text ? parseRecipeText(text) : [] };
+    if (result.error) throw new Error(result.error);
+    return result.recipes || [];
+  }
+
+  function reviewImported(list, failed) {
     const restId = S.restaurants.some((r) => r.id === S.sel) ? S.sel : "";
     if (list.length === 1) {
       S.edit = { ...list[0], restaurantId: restId };
@@ -907,6 +969,7 @@
     modal(`<h3>Βρέθηκαν ${list.length} συνταγές</h3>
       <p>Διάλεξε ποιες θα αποθηκευτούν. Μετά μπορείς να ανοίξεις την καθεμία και να τη διορθώσεις.</p>
       <label class="f">Εστιατόριο<select id="imp-rest">${restOpts}</select></label>
+      ${failed && failed.length ? `<p class="err">Δεν διαβάστηκαν: ${esc(failed.join(", "))}</p>` : ""}
       <div class="import-list">${list.map((r, i) => `<label><input type="checkbox" id="imp-${i}" checked> <span><b>${esc(r.title)}</b><small>${r.ingredients.length} υλικά · ${r.steps.length} βήματα</small></span></label>`).join("")}</div>
       <div id="imp-err" class="err" hidden></div>
       <div class="form-actions"><button class="btn" data-act="close">Ακύρωση</button><button class="btn primary" id="imp-save">Αποθήκευση</button></div>`, () => {
@@ -1209,7 +1272,7 @@
         r.prepMin ? ["Προετοιμασία", `${r.prepMin}′`] : null,
         r.cookMin ? ["Μαγείρεμα", `${r.cookMin}′`] : null,
       ].filter(Boolean);
-      box.innerHTML = `${back ? `<div style="margin-bottom:12px"><button class="btn ghost" id="pubBack">← Πίσω στις συνταγές</button></div>` : ""}<article class="sheet">
+      box.innerHTML = `<div class="pub-actions">${back ? `<button class="btn ghost" id="pubBack">← Πίσω στις συνταγές</button>` : ""}<button class="btn" id="pubFiche">Fiche / PDF</button></div><article class="sheet">
         ${photoUrl ? `<div class="hero-photo"><img src="${esc(photoUrl)}" alt=""></div>` : ""}
         <div class="sheet-head"><span class="tag">${esc(r.category || "Άλλο")}</span><h2>${esc(r.title)}</h2>
           <div class="facts">${facts.map(([k, v]) => `<div class="fact"><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("")}</div>
@@ -1226,6 +1289,7 @@
         ${platingHtml(r, platingUrl ? `<img src="${esc(platingUrl)}" alt="">` : "")}</article>
         ${back ? "" : `<div class="share-cta">Θέλεις κι εσύ να κρατάς τις συνταγές σου οργανωμένες; <a class="btn primary" href="${esc(appUrl())}">Φτιάξε κι εσύ λογαριασμό στο MyRecipes.gr</a></div>`}`;
       if (back) $("pubBack").addEventListener("click", back);
+      $("pubFiche").addEventListener("click", () => printFiche(r, { target, chef: data.chef_name, role: roleLabel(data.chef_role), restaurant: data.restaurant, photo: photoUrl || "", plating: platingUrl || "" }));
       const sc = $("scale");
       if (sc) sc.addEventListener("change", () => { const v = parseFloat(sc.value.replace(",", ".")); target = v > 0 ? v : r.yieldQty; paint(); });
       box.querySelectorAll("[data-act=units]").forEach((b) => b.addEventListener("click", () => { setUnits(b.dataset.u); paint(); }));
@@ -1826,6 +1890,146 @@
         const c = (S.chefs || []).find((x) => x.id === chef.id); if (c) { c.plan = chef.plan; c.plan_until = until; c.plan_granted = true; }
         closeModal(); toast("Το πακέτο άλλαξε"); render();
       });
+    });
+  }
+
+  // ---------- kitchen mode: full screen at the station ----------
+  // Big text, screen stays on, tap to tick ingredients and steps, timers read from the steps ("βράζουμε 12′").
+  const kitchen = { open: false, lock: null, timers: [], tick: null, audio: null, done: {} };
+  const TIME_RE = /(\d+(?:[.,]\d+)?)(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?\s*(λεπτά|λεπτό|λεπτα|λεπτο|λεπ\.?|λ\.|′|'|min(?:s|utes)?\b|ώρες|ώρα|ωρες|ωρα|hours?\b|h\b|δευτερόλεπτα|δευτ\.?|sec(?:onds)?\b)/gi;
+  function stepWithTimers(text, label) {
+    let out = "", last = 0;
+    text.replace(TIME_RE, (m, num, unit, idx) => {
+      const n = parseFloat(num.replace(",", "."));
+      const secs = /ώρ|ωρ|hour|^h$/i.test(unit) ? n * 3600 : /δευτ|sec/i.test(unit) ? n : n * 60;
+      out += esc(text.slice(last, idx)) + `<button class="k-timer-btn" data-ktimer="${Math.round(secs)}" data-klabel="${esc(label)}">⏱ ${esc(m)}</button>`;
+      last = idx + m.length; return m;
+    });
+    return out + esc(text.slice(last));
+  }
+  async function keepScreenOn() {
+    try { if ("wakeLock" in navigator) { kitchen.lock = await navigator.wakeLock.request("screen"); } } catch { kitchen.lock = null; }
+    const ind = $("kLock"); if (ind) ind.hidden = !kitchen.lock;
+  }
+  document.addEventListener("visibilitychange", () => { if (kitchen.open && document.visibilityState === "visible") keepScreenOn(); });
+  function beep() {
+    try {
+      kitchen.audio = kitchen.audio || new (window.AudioContext || window.webkitAudioContext)();
+      const ctx = kitchen.audio;
+      [0, 0.45, 0.9].forEach((t) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 880; o.connect(g); g.connect(ctx.destination); g.gain.setValueAtTime(0.3, ctx.currentTime + t); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.35); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.36); });
+    } catch { /* sound not available */ }
+    try { navigator.vibrate && navigator.vibrate([300, 150, 300, 150, 300]); } catch { /* ignore */ }
+  }
+  const mmss = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
+  function renderTimers() {
+    const bar = $("kTimers"); if (!bar) return;
+    bar.hidden = !kitchen.timers.length;
+    bar.innerHTML = kitchen.timers.map((t) => {
+      const left = t.paused ? t.left : (t.end - Date.now()) / 1000;
+      return `<div class="k-timer ${t.rang ? "rang" : ""}"><span class="k-timer-label">${esc(t.label)}</span><b>${t.rang ? "Τέλος!" : mmss(left)}</b>
+        ${t.rang ? "" : `<button data-kpause="${t.id}">${t.paused ? "▶" : "⏸"}</button>`}<button data-kstop="${t.id}" aria-label="Κλείσιμο χρονομέτρου">✕</button></div>`;
+    }).join("");
+  }
+  function tickTimers() {
+    let changed = false;
+    kitchen.timers.forEach((t) => { if (!t.paused && !t.rang && Date.now() >= t.end) { t.rang = true; changed = true; beep(); toast(`⏱ ${t.label}: τέλος χρόνου`); } });
+    renderTimers();
+    if (changed) setTimeout(() => kitchen.timers.some((t) => t.rang) && beep(), 4000);
+  }
+  function startTimer(secs, label) {
+    kitchen.audio = kitchen.audio || (window.AudioContext || window.webkitAudioContext ? new (window.AudioContext || window.webkitAudioContext)() : null);
+    try { kitchen.audio && kitchen.audio.resume(); } catch { /* ignore */ }
+    kitchen.timers.push({ id: Date.now() + Math.random(), label, end: Date.now() + secs * 1000, left: secs, paused: false, rang: false });
+    if (!kitchen.tick) kitchen.tick = setInterval(tickTimers, 1000);
+    renderTimers();
+  }
+  function openKitchen() {
+    const r = S.recipes.find((x) => x.id === S.id); if (!r) return;
+    const base = r.yieldQty || 0, target = S.scale ?? base, factor = base && target ? target / base : 1;
+    const done = kitchen.done[r.id] = kitchen.done[r.id] || {};
+    const chk = (key, inner, cls) => `<button class="k-item ${cls || ""} ${done[key] ? "done" : ""}" data-kdone="${esc(key)}">${inner}</button>`;
+    const ingList = (ings, f, pre) => (ings || []).map((i, n) => { const q = showQty(i.qty != null ? i.qty * f : null, i.unit); return chk(`${pre}i${n}`, `<span class="k-q">${esc(q.q)} <small>${esc(q.u)}</small></span><span>${esc(i.name)}</span>`, "k-ing"); }).join("");
+    const stepList = (steps, label, pre) => (steps || []).map((x, n) => `<div class="k-step ${done[`${pre}s${n}`] ? "done" : ""}"><button class="k-num" data-kdone="${esc(pre)}s${n}">${n + 1}</button><p>${stepWithTimers(x, label)}</p></div>`).join("");
+    let fs = 1; try { fs = parseFloat(localStorage.getItem("kfont")) || 1; } catch { /* ignore */ }
+    const el = document.createElement("div");
+    el.id = "kitchen"; el.className = "kitchen"; el.style.setProperty("--kf", fs);
+    el.innerHTML = `<div class="k-head">
+        <div class="k-title"><small>${esc(r.category || "")}${target && r.yieldQty ? ` · ${esc(nf(target, 2))} ${esc(r.yieldUnit || "")}` : ""}</small><h2>${esc(r.title)}</h2></div>
+        <div class="k-tools"><span class="k-lock" id="kLock" hidden>Η οθόνη μένει ανοιχτή</span><button data-kfont="-1" aria-label="Μικρότερα γράμματα">A−</button><button data-kfont="1" aria-label="Μεγαλύτερα γράμματα">A+</button><button class="k-close" data-kclose="1">Κλείσιμο</button></div>
+      </div>
+      <div class="k-timers" id="kTimers" hidden></div>
+      <div class="k-body">
+        ${(r.ingredients || []).length ? `<section><h3>Υλικά</h3>${ingList(r.ingredients, factor, "m")}</section>` : ""}
+        ${(r.steps || []).length ? `<section><h3>Εκτέλεση</h3>${stepList(r.steps, r.title, "m")}</section>` : ""}
+        ${(r.components || []).map((c, k) => `<section class="k-comp"><h3>${esc(c.name)}</h3>${ingList(c.ingredients, 1, `c${k}`)}${stepList(c.steps, c.name, `c${k}`)}</section>`).join("")}
+        ${(r.platingSteps || []).length || r.plate ? `<section><h3>Στήσιμο πιάτου</h3>${r.plate ? `<p class="k-plate">${esc(r.plate)}</p>` : ""}${stepList(r.platingSteps, "Στήσιμο", "p")}</section>` : ""}
+        ${r.notes ? `<section><div class="ticket"><strong>Σημειώσεις σεφ</strong>${esc(r.notes)}</div></section>` : ""}
+        <button class="btn k-reset" data-kreset="1">Ξετσέκαρε όλα</button>
+      </div>`;
+    document.body.appendChild(el);
+    document.body.classList.add("k-open");
+    kitchen.open = true; kitchen.recipe = r.id;
+    keepScreenOn(); renderTimers();
+    el.addEventListener("click", (ev) => {
+      const b = ev.target.closest("button"); if (!b) return;
+      if (b.dataset.kclose) return closeKitchen();
+      if (b.dataset.kdone) { const k = b.dataset.kdone; done[k] = !done[k]; (b.closest(".k-step") || b).classList.toggle("done", !!done[k]); return; }
+      if (b.dataset.ktimer) return startTimer(+b.dataset.ktimer, b.dataset.klabel);
+      if (b.dataset.kpause) { const t = kitchen.timers.find((x) => String(x.id) === b.dataset.kpause); if (t) { if (t.paused) { t.end = Date.now() + t.left * 1000; t.paused = false; } else { t.left = (t.end - Date.now()) / 1000; t.paused = true; } } return renderTimers(); }
+      if (b.dataset.kstop) { kitchen.timers = kitchen.timers.filter((x) => String(x.id) !== b.dataset.kstop); return renderTimers(); }
+      if (b.dataset.kfont) { fs = Math.min(1.8, Math.max(0.8, fs + 0.15 * +b.dataset.kfont)); el.style.setProperty("--kf", fs); try { localStorage.setItem("kfont", fs); } catch { /* ignore */ } return; }
+      if (b.dataset.kreset) { kitchen.done[r.id] = {}; closeKitchen(true); openKitchen(); }
+    });
+  }
+  function closeKitchen(keepTimers) {
+    const el = $("kitchen"); if (el) el.remove();
+    document.body.classList.remove("k-open");
+    kitchen.open = false;
+    try { kitchen.lock && kitchen.lock.release(); } catch { /* ignore */ }
+    kitchen.lock = null;
+    if (!keepTimers && kitchen.timers.some((t) => !t.rang)) toast("Τα χρονόμετρα συνεχίζουν· ξαναμπές στη λειτουργία κουζίνας για να τα δεις.");
+  }
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && kitchen.open && $("overlay").hidden) closeKitchen(); });
+
+  // ---------- fiche technique: A4 page to print or save as PDF ----------
+  function printFiche(r, meta) {
+    meta = meta || {};
+    const base = r.yieldQty || 0, target = meta.target ?? S.scale ?? base, factor = base && target ? target / base : 1;
+    const photo = meta.photo !== undefined ? meta.photo : (r.photoPath ? photoSrc(r.photoPath) : "");
+    const plating = meta.plating !== undefined ? meta.plating : (r.platingPhotoPath ? photoSrc(r.platingPhotoPath) : "");
+    const ingTable = (ings, f) => `<table class="f-ing"><tbody>${(ings || []).map((i) => { const q = showQty(i.qty != null ? i.qty * f : null, i.unit); return `<tr><td class="f-q">${esc(q.q)} ${esc(q.u)}</td><td>${esc(i.name)}</td></tr>`; }).join("")}</tbody></table>`;
+    const steps = (list) => (list || []).length ? `<ol>${list.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : "";
+    const facts = [
+      ["Εστιατόριο", meta.restaurant || ""], ["Σεφ", [meta.chef, meta.role].filter(Boolean).join(" · ")],
+      ["Απόδοση", target && r.yieldQty ? `${nf(target, 2)} ${r.yieldUnit || ""}` : ""],
+      ["Προετοιμασία", r.prepMin ? `${r.prepMin}′` : ""], ["Μαγείρεμα", r.cookMin ? `${r.cookMin}′` : ""],
+      ["Ημερομηνία", new Date().toLocaleDateString(LOCALE)],
+    ].filter(([, v]) => v);
+    let area = $("printArea");
+    if (!area) { area = document.createElement("div"); area.id = "printArea"; document.body.appendChild(area); }
+    area.innerHTML = `<div class="fiche">
+      <header class="f-head"><img class="f-logo" src="logo.png?v=16" alt="MyRecipes.gr">
+        <div><small>Fiche technique · ${esc(r.category || "")}</small><h1>${esc(r.title)}</h1></div></header>
+      <div class="f-top">
+        <table class="f-facts"><tbody>${facts.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table>
+        ${photo ? `<img class="f-photo" src="${esc(photo)}" alt="">` : ""}
+      </div>
+      <div class="f-allergens"><b>Αλλεργιογόνα:</b> ${ALLERGENS.map((a) => `<span class="${(r.allergens || []).includes(a) ? "yes" : ""}">${(r.allergens || []).includes(a) ? "■" : "□"} ${esc(a)}</span>`).join("")}</div>
+      <div class="f-cols">
+        <section><h2>Υλικά</h2>${ingTable(r.ingredients, factor)}</section>
+        ${(r.steps || []).length ? `<section><h2>Εκτέλεση</h2>${steps(r.steps)}</section>` : ""}
+      </div>
+      ${(r.components || []).map((c) => `<section class="f-comp"><h2>${esc(c.name)}</h2><div class="f-cols"><div>${ingTable(c.ingredients, 1)}</div><div>${steps(c.steps)}</div></div></section>`).join("")}
+      ${(r.platingSteps || []).length || r.plate || plating ? `<section class="f-comp"><h2>Στήσιμο πιάτου</h2><div class="f-cols"><div>${r.plate ? `<p><b>Πιάτο:</b> ${esc(r.plate)}</p>` : ""}${steps(r.platingSteps)}</div>${plating ? `<div><img class="f-photo" src="${esc(plating)}" alt=""></div>` : ""}</div></section>` : ""}
+      ${r.notes ? `<section class="f-notes"><h2>Σημειώσεις σεφ</h2><p>${esc(r.notes)}</p></section>` : ""}
+      <footer>MyRecipes.gr</footer></div>`;
+    document.body.classList.add("printing");
+    const imgs = [...area.querySelectorAll("img")];
+    Promise.all(imgs.map((i) => i.complete ? null : new Promise((res) => { i.onload = i.onerror = res; setTimeout(res, 4000); }))).then(() => {
+      setTimeout(() => {
+        window.print();
+        setTimeout(() => { document.body.classList.remove("printing"); }, 500);
+      }, 100);
     });
   }
 
