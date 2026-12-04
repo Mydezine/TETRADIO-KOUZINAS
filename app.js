@@ -1736,9 +1736,10 @@
   const hasPro = () => (PLANS[S.plan] || PLANS.free).rank >= 1;
   const hasKitchen = () => S.plan === "kitchen" || S.plan === "season";
   async function loadPlan() {
-    const { data, error } = await sb.rpc("my_plan");
+    const [{ data, error }, on] = await Promise.all([sb.rpc("my_plan"), sb.rpc("billing_enabled")]);
     if (!error && data) S.plan = data;
-    const b = $("planBtn"); if (b) b.textContent = `Συνδρομή: ${planName(S.plan)}`;
+    S.billingOn = !on.error && on.data === true;
+    const b = $("planBtn"); if (b) { b.textContent = `Συνδρομή: ${planName(S.plan)}`; b.hidden = !S.billingOn; }
     applyCostingUi();
     if (S.view === "detail") renderDetail();
     return S.plan;
@@ -2095,7 +2096,7 @@
       return;
     }
     b.innerHTML = `<span class="banner-who">${avatarHtml(S.viewing.avatar, S.viewing.name || S.viewing.email, "avatar sm")}<span>Συνταγές: <b>${esc(S.viewing.name || S.viewing.email)}</b> · μόνο ανάγνωση</span></span>
-      <span class="banner-actions"><button class="btn" data-act="plan-grant">Πακέτο: ${esc(planName(S.viewing.plan || "free"))}</button><button class="btn" data-act="admin">← Όλοι οι μάγειρες</button><button class="btn ghost" data-act="my-notebook">Οι δικές μου συνταγές</button></span>`;
+      <span class="banner-actions">${S.billingOn ? `<button class="btn" data-act="plan-grant">Πακέτο: ${esc(planName(S.viewing.plan || "free"))}</button>` : ""}<button class="btn" data-act="admin">← Όλοι οι μάγειρες</button><button class="btn ghost" data-act="my-notebook">Οι δικές μου συνταγές</button></span>`;
   }
   async function openAdmin() {
     S.viewing = null; S.view = "admin"; S.chefs = null; render(); window.scrollTo(0, 0);
@@ -2135,7 +2136,7 @@
         ${avatarHtml(c.avatar_path, c.full_name || c.email, "avatar")}
         <span class="chef-main"><b>${esc(c.full_name || c.email)}</b>${c.id === S.user.id ? ' <span class="example">ΕΣΥ</span>' : ""}
           ${c.kitchen_role ? `<span class="role-tag">${esc(roleLabel(c.kitchen_role))}</span>` : ""}
-          ${c.plan && c.plan !== "free" ? `<span class="plan-tag">${esc(planName(c.plan))}${c.plan_granted ? " · δώρο" : ""}</span>` : ""}
+          ${S.billingOn && c.plan && c.plan !== "free" ? `<span class="plan-tag">${esc(planName(c.plan))}${c.plan_granted ? " · δώρο" : ""}</span>` : ""}
           ${c.full_name ? `<small>${esc(c.email)}</small>` : ""}
           <small class="${isOnline(S.activity[c.id]) ? "online" : ""}">${isOnline(S.activity[c.id]) ? "● Online τώρα" : "Ενεργός " + esc(relTime(S.activity[c.id] || c.last_sign_in_at))}</small>
           <small>Μέλος από ${esc(fmtDate(c.created_at))}</small></span>

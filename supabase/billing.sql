@@ -158,3 +158,24 @@ begin
       and ((t.recipe_ids is not null and r.id = any (t.recipe_ids)) or (t.recipe_ids is null and r.restaurant_id = t.restaurant_id))), '[]'::json);
 end $$;
 grant execute on function public.team_recipes(uuid) to authenticated;
+
+-- ---------- Διακόπτης πληρωμών ----------
+-- Όσο είναι 'false', όλοι οι μάγειρες έχουν όλες τις λειτουργίες και δεν ισχύουν όρια.
+-- Όταν μπει το Stripe: update private.app_secrets set value = 'true' where name = 'billing_enabled';
+insert into private.app_secrets (name, value) values ('billing_enabled', 'false') on conflict (name) do nothing;
+
+create or replace function public.billing_enabled()
+returns boolean language sql stable security definer set search_path = ''
+as $$ select coalesce((select value from private.app_secrets where name = 'billing_enabled'), 'false') = 'true' $$;
+grant execute on function public.billing_enabled() to anon, authenticated;
+
+create or replace function public.plan_of(uid uuid)
+returns text language sql stable security definer set search_path = ''
+as $$
+  select case
+    when uid is not null and not public.billing_enabled() then 'kitchen'
+    when exists (select 1 from public.admins a where a.user_id = uid) then 'kitchen'
+    else coalesce((select s.plan from public.subscriptions s
+      where s.user_id = uid and s.status in ('active', 'trialing') and (s.period_end is null or s.period_end > now())), 'free')
+  end
+$$;
