@@ -61,6 +61,21 @@
     location.reload();
   }
   const $ = (id) => document.getElementById(id);
+  const ICONS = {
+    star: '<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/>',
+    more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
+    flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+    pencil: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
+    share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/>',
+    printer: '<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z"/>',
+    copy: '<rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+    trash: '<path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+    back: '<path d="M15 18l-6-6 6-6"/>',
+    timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M10 2h4"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  };
+  const ic = (name, cls) => `<svg class="ic ${cls || ""}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ""}</svg>`;
   const main = $("main");
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const nf = (n, d) => Number(n).toLocaleString(LOCALE, { maximumFractionDigits: d });
@@ -205,6 +220,7 @@
   async function toggleFavorite(id) {
     const r = S.recipes.find((x) => x.id === id); if (!r || S.viewing) return;
     r.favorite = !r.favorite; render();
+    document.querySelectorAll(`[data-fav="${id}"], [data-act="fav-detail"]`).forEach((el) => el.classList.add("pop"));
     try { check(await sb.from("recipes").update({ favorite: r.favorite }).eq("id", id)); }
     catch (e) { r.favorite = !r.favorite; render(); toast(writeError(e)); }
   }
@@ -229,9 +245,12 @@
     else if (!list.length) body = `<div class="empty"><h3>Καμία συνταγή εδώ</h3>${S.q || S.cat || S.favOnly || S.tag ? "Δοκίμασε άλλη αναζήτηση ή κατηγορία." : "Δεν υπάρχουν ακόμα συνταγές σε αυτό το εστιατόριο."}<br><button class="btn primary" data-act="new">+ Νέα συνταγή</button></div>`;
     else body = `<div class="grid">${list.map((r) => {
       const t = (r.prepMin || 0) + (r.cookMin || 0);
-      return `<button class="card ${r.photoPath ? "has-photo" : ""}" data-open="${esc(r.id)}">
-        ${r.photoPath ? `<span class="card-photo">${photoImg(thumbOf(r.photoPath))}</span>` : ""}
-        <span class="card-top"><span class="tag">${esc(r.category || "Άλλο")}</span>${S.viewing ? (r.favorite ? '<span class="fav on" aria-hidden="true">★</span>' : "") : `<span class="fav ${r.favorite ? "on" : ""}" data-fav="${esc(r.id)}" role="button" aria-label="${r.favorite ? "Αφαίρεση από τα αγαπημένα" : "Προσθήκη στα αγαπημένα"}">${r.favorite ? "★" : "☆"}</span>`}</span>
+      return `<button class="card" data-open="${esc(r.id)}">
+        <span class="card-photo ${r.photoPath ? "" : "plate"}">${r.photoPath ? photoImg(thumbOf(r.photoPath)) : `<span class="plate-mark" aria-hidden="true">${esc((r.title || "?").trim().charAt(0).toUpperCase())}</span>`}
+          <span class="tape">${esc(r.category || "Άλλο")}</span>
+          ${S.viewing ? (r.favorite ? `<span class="fav on" aria-hidden="true">${ic("star")}</span>` : "") : `<span class="fav ${r.favorite ? "on" : ""}" data-fav="${esc(r.id)}" role="button" tabindex="0" aria-pressed="${r.favorite}" aria-label="${r.favorite ? "Αφαίρεση από τα αγαπημένα" : "Προσθήκη στα αγαπημένα"}">${ic("star")}</span>`}
+        </span>
+        <span class="card-cat">${esc(r.category || "Άλλο")}</span>
         <h3>${esc(r.title)}</h3>
         ${(r.tags || []).length ? `<span class="card-tags">${r.tags.map((t) => `<span>#${esc(t)}</span>`).join("")}</span>` : ""}
         <div class="meta">${S.sel === "all" ? `<span>${esc(restName(r.restaurantId))}</span>` : ""}
@@ -298,22 +317,27 @@
       r.prepMin ? ["Προετοιμασία", `${r.prepMin}′`] : null,
       r.cookMin ? ["Μαγείρεμα", `${r.cookMin}′`] : null,
     ].filter(Boolean);
-    main.innerHTML = `<div style="margin-bottom:12px"><button class="btn ghost" data-act="back">← Πίσω στις συνταγές</button></div>
+    main.innerHTML = `<div class="back-row"><button class="btn ghost back-btn" data-act="back">${ic("back")}Πίσω στις συνταγές</button></div>
     <article class="sheet">
       ${r.photoPath ? `<div class="hero-photo">${photoImg(r.photoPath)}</div>` : ""}
       <div class="sheet-head">
-        <span class="tag">${esc(r.category || "Άλλο")}</span>
+        <span class="tape tape-lg">${esc(r.category || "Άλλο")}</span>
         <h2>${esc(r.title)}</h2>
         <div class="facts">${facts.map(([k, v]) => `<div class="fact"><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("")}</div>
         ${(r.allergens || []).length ? `<div class="allergens" aria-label="Αλλεργιογόνα">${r.allergens.map((a) => `<span>${esc(a)}</span>`).join("")}</div>` : ""}
         <div class="sheet-actions">
-          <button class="btn primary" data-act="kitchen">Λειτουργία κουζίνας</button>
-          <button class="btn" data-act="fiche">Fiche / PDF</button>
-          ${S.viewing ? "" : `<button class="btn fav-btn ${r.favorite ? "on" : ""}" data-act="fav-detail">${r.favorite ? "★ Αγαπημένη" : "☆ Αγαπημένη"}</button>`}
-          <button class="btn" data-act="edit">Επεξεργασία</button>
-          <button class="btn" data-act="share">${r.shareToken ? "Κοινοποιημένη ✓" : "Κοινοποίηση"}</button>
-          <button class="btn" data-act="dup">Αντιγραφή</button>
-          <button class="btn danger" data-act="del">Διαγραφή</button>
+          <button class="btn primary" data-act="kitchen">${ic("flame")}Λειτουργία κουζίνας</button>
+          <button class="btn" data-act="edit">${ic("pencil")}Επεξεργασία</button>
+          ${S.viewing ? "" : `<button class="btn icon-btn fav-btn ${r.favorite ? "on" : ""}" data-act="fav-detail" aria-pressed="${r.favorite}" aria-label="${r.favorite ? "Αφαίρεση από τα αγαπημένα" : "Προσθήκη στα αγαπημένα"}">${ic("star")}</button>`}
+          <div class="more-wrap">
+            <button class="btn icon-btn" data-act="more" aria-haspopup="true" aria-expanded="false" aria-label="Περισσότερα">${ic("more")}</button>
+            <div class="more-menu" hidden>
+              <button data-act="share">${ic("share")}${r.shareToken ? "Κοινοποιημένη" : "Κοινοποίηση"}</button>
+              <button data-act="fiche">${ic("printer")}Fiche / PDF</button>
+              <button data-act="dup">${ic("copy")}Αντιγραφή</button>
+              <button class="danger" data-act="del">${ic("trash")}Διαγραφή</button>
+            </div>
+          </div>
         </div>
       </div>
       <div class="sheet-body ${(r.steps || []).length || r.notes ? "" : "one-col"}">
@@ -398,8 +422,13 @@
     if (!e.title) $("f-title").focus();
   }
 
+  let lastView = null;
   function render() {
     document.body.classList.toggle("readonly", !!S.viewing);
+    const tab = S.view === "prep" ? "prep" : S.view === "order" ? "order" : ["list", "detail", "form"].includes(S.view) ? "list" : "";
+    document.body.dataset.tab = tab;
+    document.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-current", b.dataset.tab === tab ? "page" : "false"));
+    if (lastView !== S.view) { lastView = S.view; main.classList.remove("enter"); void main.offsetWidth; main.classList.add("enter"); }
     document.querySelector(".app").classList.toggle("admin-mode", S.view === "admin" || S.view === "order" || S.view === "prep" || S.view === "plans");
     renderBanner();
     renderRail();
@@ -523,10 +552,17 @@
     S.view = "form"; render(); window.scrollTo(0, 0);
   }
 
+  document.addEventListener("keydown", (e) => {
+    const f = e.target.closest && e.target.closest("[data-fav]");
+    if (f && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggleFavorite(f.dataset.fav); }
+  });
   document.addEventListener("click", (e) => {
     if (!e.target.closest(".menu-wrap")) toggleMenu(false);
     const t = e.target.closest("[data-fav],[data-tagf],[data-sel],[data-open],[data-act],[data-chef],[data-team]");
     if (!t || t.closest("#overlay")) return;
+    if (t.dataset.act !== "more") document.querySelectorAll(".more-menu").forEach((m) => { m.hidden = true; const b = m.previousElementSibling; if (b) b.setAttribute("aria-expanded", "false"); });
+    if (t.dataset.act === "more") { const m = t.nextElementSibling; m.hidden = !m.hidden; t.setAttribute("aria-expanded", String(!m.hidden)); return; }
+    if (t.dataset.act === "nav-list") { toggleMenu(false); if (S.view === "admin" || S.view === "plans") S.viewing = null; S.view = "list"; render(); window.scrollTo(0, 0); return; }
     if (t.dataset.fav) { e.preventDefault(); toggleFavorite(t.dataset.fav); return; }
     if (t.dataset.tagf !== undefined) { S.tag = S.tag === t.dataset.tagf ? "" : t.dataset.tagf; renderList(); return; }
     if (t.dataset.act === "fav-filter") { S.favOnly = !S.favOnly; renderList(); return; }
@@ -1325,7 +1361,7 @@
       const role = roleLabel(data.chef_role);
       box.innerHTML = `<div class="rest-head"><div><h2>${esc(data.team)}</h2>${data.chef_name || role ? `<p>Σεφ: ${esc(data.chef_name || "")}${role ? ` · <span>${esc(role)}</span>` : ""}</p>` : ""}</div>
           <div class="sheet-actions"><button class="btn ghost" id="guestOther">Άλλος κωδικός</button></div></div>
-        ${recipes.length ? `<div class="grid">${recipes.map((r, i) => `<button class="card" data-gr="${i}"><span class="tag">${esc(r.category || "Άλλο")}</span><h3>${esc(r.title)}</h3>
+        ${recipes.length ? `<div class="grid">${recipes.map((r, i) => `<button class="card card-plain" data-gr="${i}"><span class="card-cat">${esc(r.category || "Άλλο")}</span><h3>${esc(r.title)}</h3>
           <div class="meta">${r.yield_qty ? `<span>Απόδοση <b>${esc(nf(r.yield_qty, 2))} ${esc(r.yield_unit || "")}</b></span>` : ""}<span><b>${(r.ingredients || []).length}</b> υλικά</span></div></button>`).join("")}</div>`
           : `<div class="empty"><h3>Δεν υπάρχουν ακόμα συνταγές εδώ</h3>Ο σεφ δεν έχει επιλέξει ακόμα συνταγές για την ομάδα.</div>`}`;
       box.querySelectorAll("[data-gr]").forEach((b) => b.addEventListener("click", () => showPublicRecipe(box, { ...recipes[+b.dataset.gr], chef_name: data.chef_name, restaurant: data.restaurant }, list)));
@@ -1902,7 +1938,7 @@
     text.replace(TIME_RE, (m, num, unit, idx) => {
       const n = parseFloat(num.replace(",", "."));
       const secs = /ώρ|ωρ|hour|^h$/i.test(unit) ? n * 3600 : /δευτ|sec/i.test(unit) ? n : n * 60;
-      out += esc(text.slice(last, idx)) + `<button class="k-timer-btn" data-ktimer="${Math.round(secs)}" data-klabel="${esc(label)}">⏱ ${esc(m)}</button>`;
+      out += esc(text.slice(last, idx)) + `<button class="k-timer-btn" data-ktimer="${Math.round(secs)}" data-klabel="${esc(label)}" aria-label="Χρονόμετρο ${esc(m)}">${ic("timer")}${esc(m)}</button>`;
       last = idx + m.length; return m;
     });
     return out + esc(text.slice(last));

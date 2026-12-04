@@ -1,7 +1,7 @@
 // Keeps the app shell available offline. Recipes themselves always come from Supabase.
-const CACHE = "tetradio-v22";
+const CACHE = "tetradio-v23";
 const PHOTOS = "tetradio-photos";
-const SHELL = ["./", "index.html", "styles.css?v=22", "app.js?v=22", "config.js?v=22", "i18n.js?v=22", "manifest.webmanifest", "logo.png?v=22", "icons/icon-192.png", "icons/apple-touch-icon.png",
+const SHELL = ["./", "index.html", "styles.css?v=23", "app.js?v=23", "config.js?v=23", "i18n.js?v=23", "manifest.webmanifest", "logo.png?v=23", "icons/icon-192.png", "icons/apple-touch-icon.png",
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"];
 
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });

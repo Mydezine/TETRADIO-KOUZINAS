@@ -114,6 +114,11 @@ window.I18N_EN = {
     "Γράψε υλικό και τιμή.": "Enter an ingredient and a price.",
     "Αποθηκεύτηκε": "Saved",
 
+    // redesign
+    "Κοινοποιημένη": "Shared", "Περισσότερα": "More", "Ενότητες": "Sections",
+    "Πίσω στις συνταγές": "Back to recipes", "Αγαπημένο": "Favourite",
+    "Προσθήκη στα αγαπημένα": "Add to favourites", "Αφαίρεση από τα αγαπημένα": "Remove from favourites",
+
     // form
     "Νέα συνταγή": "New recipe",
     "Επεξεργασία συνταγής": "Edit recipe",
@@ -432,6 +437,7 @@ window.I18N_EN = {
     "Οι ειδοποιήσεις ενεργοποιήθηκαν": "Phone notifications on",
   },
   patterns: [
+    [/^Χρονόμετρο (.+)$/, "Timer $1"],
     [/^Βρέθηκαν (\d+) συνταγές$/, "Found $1 recipes"],
     [/^Αποθηκεύτηκαν (\d+) συνταγές$/, "Saved $1 recipes"],
     [/^(\d+) υλικά$/, "$1 ingredients"],
