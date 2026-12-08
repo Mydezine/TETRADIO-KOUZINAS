@@ -20,7 +20,7 @@ const TEXT: Record<string, Record<string, (p: Record<string, string>) => { title
     chef_active: (p) => ({ title: "Chef online", body: `${p.name} just opened the app.` }),
   },
 };
-const APP_URL = "https://mydezine.github.io/TETRADIO-KOUZINAS/";
+const APP_URL = "https://myrecipebook.gr/";
 
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
 

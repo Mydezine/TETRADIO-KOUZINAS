@@ -6,7 +6,7 @@
 // Needs the secret STRIPE_SECRET_KEY. Verify JWT must be OFF (the function checks the user itself).
 
 const STRIPE_VERSION = "2024-06-20";
-const APP_URL = "https://mydezine.github.io/TETRADIO-KOUZINAS/";
+const APP_URL = "https://myrecipebook.gr/";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const STRIPE_KEY = Deno.env.get("STRIPE_SECRET_KEY") ?? "";
