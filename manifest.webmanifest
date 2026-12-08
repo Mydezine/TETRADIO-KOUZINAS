@@ -1,7 +1,7 @@
 {
-  "name": "MyRecipes.gr",
-  "short_name": "MyRecipes",
-  "description": "MyRecipes.gr: οι συνταγές μου, οργανωμένες ανά εστιατόριο.",
+  "name": "MyRecipeBook",
+  "short_name": "MyRecipeBook",
+  "description": "MyRecipeBook: οι συνταγές μου, οργανωμένες ανά εστιατόριο.",
   "lang": "el",
   "start_url": "./",
   "scope": "./",

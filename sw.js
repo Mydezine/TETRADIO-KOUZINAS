@@ -1,7 +1,7 @@
 // Keeps the app shell available offline. Recipes themselves always come from Supabase.
-const CACHE = "tetradio-v23";
+const CACHE = "tetradio-v24";
 const PHOTOS = "tetradio-photos";
-const SHELL = ["./", "index.html", "styles.css?v=23", "app.js?v=23", "config.js?v=23", "i18n.js?v=23", "manifest.webmanifest", "logo.png?v=23", "icons/icon-192.png", "icons/apple-touch-icon.png",
+const SHELL = ["./", "index.html", "styles.css?v=24", "app.js?v=24", "config.js?v=24", "i18n.js?v=24", "manifest.webmanifest", "logo.png?v=24", "icons/icon-192.png", "icons/apple-touch-icon.png",
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"];
 
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
@@ -37,8 +37,8 @@ self.addEventListener("fetch", (e) => {
 // Phone notifications
 self.addEventListener("push", (e) => {
   let d = {};
-  try { d = e.data ? e.data.json() : {}; } catch { d = { title: "MyRecipes.gr", body: e.data ? e.data.text() : "" }; }
-  e.waitUntil(self.registration.showNotification(d.title || "MyRecipes.gr", {
+  try { d = e.data ? e.data.json() : {}; } catch { d = { title: "MyRecipeBook", body: e.data ? e.data.text() : "" }; }
+  e.waitUntil(self.registration.showNotification(d.title || "MyRecipeBook", {
     body: d.body || "", icon: "icons/icon-192.png", badge: "icons/icon-192.png", data: { url: d.url || "./" }, tag: d.kind || "general",
   }));
 });

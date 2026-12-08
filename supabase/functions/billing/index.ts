@@ -13,10 +13,10 @@ const STRIPE_KEY = Deno.env.get("STRIPE_SECRET_KEY") ?? "";
 
 // Prices include VAT (24%). lookup_key → product and price.
 const CATALOG: Record<string, { product: string; name: string; amount: number; interval?: "month" | "year" }> = {
-  pro_month: { product: "pro", name: "MyRecipes.gr Pro", amount: 399, interval: "month" },
-  pro_year: { product: "pro", name: "MyRecipes.gr Pro", amount: 2900, interval: "year" },
-  kitchen_month: { product: "kitchen", name: "MyRecipes.gr Κουζίνα", amount: 1900, interval: "month" },
-  season_once: { product: "season", name: "MyRecipes.gr Σεζόν (Απρίλιος–Οκτώβριος)", amount: 9900 },
+  pro_month: { product: "pro", name: "MyRecipeBook Pro", amount: 399, interval: "month" },
+  pro_year: { product: "pro", name: "MyRecipeBook Pro", amount: 2900, interval: "year" },
+  kitchen_month: { product: "kitchen", name: "MyRecipeBook Κουζίνα", amount: 1900, interval: "month" },
+  season_once: { product: "season", name: "MyRecipeBook Σεζόν (Απρίλιος–Οκτώβριος)", amount: 9900 },
 };
 
 const cors = {
@@ -97,7 +97,7 @@ async function setup() {
   }
   if (!(await secret("portal_config"))) {
     const cfg = await stripe("POST", "billing_portal/configurations", {
-      business_profile: { headline: "MyRecipes.gr" },
+      business_profile: { headline: "MyRecipeBook" },
       features: { invoice_history: { enabled: true }, payment_method_update: { enabled: true }, subscription_cancel: { enabled: true, mode: "at_period_end" } },
     });
     await setSecret("portal_config", cfg.id);

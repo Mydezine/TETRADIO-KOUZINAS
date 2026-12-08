@@ -254,7 +254,7 @@ window.I18N_EN = {
     "Εισαγωγή αντιγράφου;": "Import backup?",
     "Εισαγωγή": "Import",
     "Η εισαγωγή ολοκληρώθηκε": "Import complete",
-    "Το αρχείο δεν είναι αντίγραφο του MyRecipes.gr.": "This file isn't a MyRecipes.gr backup.",
+    "Το αρχείο δεν είναι αντίγραφο του MyRecipeBook.": "This file isn't a MyRecipeBook backup.",
     "Το αρχείο δεν έχει συνταγές.": "The file has no recipes.",
     "Το αντίγραφο κατέβηκε": "Backup downloaded",
 
@@ -270,7 +270,7 @@ window.I18N_EN = {
     "Η συνταγή δεν βρέθηκε": "Recipe not found",
     "Ο σύνδεσμος μπορεί να έχει σταματήσει να ισχύει. Ζήτα από τον μάγειρα να σου στείλει νέο.": "The link may no longer be valid. Ask the chef to send you a new one.",
     "Θέλεις κι εσύ να κρατάς τις συνταγές σου οργανωμένες;": "Want to keep your own recipes organised?",
-    "Φτιάξε κι εσύ λογαριασμό στο MyRecipes.gr": "Create your own MyRecipes.gr account",
+    "Φτιάξε κι εσύ λογαριασμό στο MyRecipeBook": "Create your own MyRecipeBook account",
 
     // teams
     "Δημιουργία ομάδας": "Create team",

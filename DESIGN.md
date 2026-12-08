@@ -1,4 +1,4 @@
-# MyRecipes.gr — design system
+# MyRecipeBook — design system
 
 ## Concept: "Το πάσο" (the pass)
 The pass is where a finished plate leaves the kitchen: clean steel, porcelain plates, order tickets, and

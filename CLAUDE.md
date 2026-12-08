@@ -1,4 +1,4 @@
-# MyRecipes.gr — project rules
+# MyRecipeBook — project rules
 
 ## Design (always)
 Always use the **Frontend Design** (`anthropic-skills:frontend-design`) and **UI/UX Pro Max** (`ui-ux-pro-max:ui-ux-pro-max`) skills when creating, redesigning or modifying any part of this website.
@@ -19,4 +19,4 @@ Work as a senior UI/UX designer and creative director of a high-end digital agen
 - Static site on GitHub Pages (`index.html`, `app.js`, `styles.css`, `i18n.js`, `sw.js`), data in Supabase (SQL in `supabase/`).
 - Interface is Greek; English comes from `i18n.js` — every new visible text needs an entry there.
 - Bump the `?v=` query on assets in `index.html` and the cache name in `sw.js` on every release so phones load the new version.
-- Brand: MyRecipes.gr logo (`logo.png`), colours from the logo (spoon green, chef-hat red); light and dark themes.
+- Brand: MyRecipeBook logo (`logo.png`), colours from the logo (spoon green, chef-hat red); light and dark themes.

@@ -1323,14 +1323,14 @@
         </div>
         ${componentsHtml(r)}
         ${platingHtml(r, platingUrl ? `<img src="${esc(platingUrl)}" alt="">` : "")}</article>
-        ${back ? "" : `<div class="share-cta">Θέλεις κι εσύ να κρατάς τις συνταγές σου οργανωμένες; <a class="btn primary" href="${esc(appUrl())}">Φτιάξε κι εσύ λογαριασμό στο MyRecipes.gr</a></div>`}`;
+        ${back ? "" : `<div class="share-cta">Θέλεις κι εσύ να κρατάς τις συνταγές σου οργανωμένες; <a class="btn primary" href="${esc(appUrl())}">Φτιάξε κι εσύ λογαριασμό στο MyRecipeBook</a></div>`}`;
       if (back) $("pubBack").addEventListener("click", back);
       $("pubFiche").addEventListener("click", () => printFiche(r, { target, chef: data.chef_name, role: roleLabel(data.chef_role), restaurant: data.restaurant, photo: photoUrl || "", plating: platingUrl || "" }));
       const sc = $("scale");
       if (sc) sc.addEventListener("change", () => { const v = parseFloat(sc.value.replace(",", ".")); target = v > 0 ? v : r.yieldQty; paint(); });
       box.querySelectorAll("[data-act=units]").forEach((b) => b.addEventListener("click", () => { setUnits(b.dataset.u); paint(); }));
     };
-    if (!back) document.title = `${r.title} · MyRecipes.gr`;
+    if (!back) document.title = `${r.title} · MyRecipeBook`;
     paint(); window.scrollTo(0, 0);
   }
 
@@ -1368,7 +1368,7 @@
       $("guestOther").addEventListener("click", () => { try { localStorage.removeItem("teamCode"); } catch { /* ignore */ } history.replaceState(null, "", `${location.pathname}?join=`); askCode(""); });
       window.scrollTo(0, 0);
     };
-    document.title = `${data.team} · MyRecipes.gr`;
+    document.title = `${data.team} · MyRecipeBook`;
     list();
   }
   function setUnits(u) { S.units = u === "metric" ? "metric" : "orig"; try { localStorage.setItem("units", S.units); } catch { /* ignore */ } }
@@ -1430,7 +1430,7 @@
         const ids = [...box.querySelectorAll("[data-tpick]:checked")].map((cb) => cb.dataset.tpick);
         try { check(await sb.from("teams").update({ recipe_ids: ids }).eq("id", team.id)); toast("Η ομάδα βλέπει πλέον αυτές τις συνταγές"); } catch (e) { toast(writeError(e)); }
       });
-      if ($("teamSend")) $("teamSend").addEventListener("click", () => navigator.share({ title: "MyRecipes.gr", text: tr(`Μπες στην ομάδα κουζίνας «${team.name}» με κωδικό ${team.invite_code}`), url: link }).catch(() => {}));
+      if ($("teamSend")) $("teamSend").addEventListener("click", () => navigator.share({ title: "MyRecipeBook", text: tr(`Μπες στην ομάδα κουζίνας «${team.name}» με κωδικό ${team.invite_code}`), url: link }).catch(() => {}));
       $("teamNewCode").addEventListener("click", async () => {
         try { check(await sb.from("teams").update({ invite_code: inviteCode() }).eq("id", team.id)); toast("Ο παλιός κωδικός δεν ισχύει πια"); closeModal(); teamDialog(rest); } catch (e) { toast(writeError(e)); }
       });
@@ -2044,7 +2044,7 @@
     let area = $("printArea");
     if (!area) { area = document.createElement("div"); area.id = "printArea"; document.body.appendChild(area); }
     area.innerHTML = `<div class="fiche">
-      <header class="f-head"><img class="f-logo" src="logo.png?v=16" alt="MyRecipes.gr">
+      <header class="f-head"><img class="f-logo" src="logo.png?v=24" alt="MyRecipeBook">
         <div><small>Fiche technique · ${esc(r.category || "")}</small><h1>${esc(r.title)}</h1></div></header>
       <div class="f-top">
         <table class="f-facts"><tbody>${facts.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table>
@@ -2058,7 +2058,7 @@
       ${(r.components || []).map((c) => `<section class="f-comp"><h2>${esc(c.name)}</h2><div class="f-cols"><div>${ingTable(c.ingredients, 1)}</div><div>${steps(c.steps)}</div></div></section>`).join("")}
       ${(r.platingSteps || []).length || r.plate || plating ? `<section class="f-comp"><h2>Στήσιμο πιάτου</h2><div class="f-cols"><div>${r.plate ? `<p><b>Πιάτο:</b> ${esc(r.plate)}</p>` : ""}${steps(r.platingSteps)}</div>${plating ? `<div><img class="f-photo" src="${esc(plating)}" alt=""></div>` : ""}</div></section>` : ""}
       ${r.notes ? `<section class="f-notes"><h2>Σημειώσεις σεφ</h2><p>${esc(r.notes)}</p></section>` : ""}
-      <footer>MyRecipes.gr</footer></div>`;
+      <footer>MyRecipeBook</footer></div>`;
     document.body.classList.add("printing");
     const imgs = [...area.querySelectorAll("img")];
     Promise.all(imgs.map((i) => i.complete ? null : new Promise((res) => { i.onload = i.onerror = res; setTimeout(res, 4000); }))).then(() => {
@@ -2090,7 +2090,7 @@
     const file = ev.target.files[0]; ev.target.value = "";
     if (!file) return;
     let json;
-    try { json = JSON.parse(await file.text()); } catch { toast("Το αρχείο δεν είναι αντίγραφο του MyRecipes.gr."); return; }
+    try { json = JSON.parse(await file.text()); } catch { toast("Το αρχείο δεν είναι αντίγραφο του MyRecipeBook."); return; }
     const rests = Array.isArray(json.restaurants) ? json.restaurants : [];
     const recs = Array.isArray(json.recipes) ? json.recipes : [];
     if (!rests.length && !recs.length) { toast("Το αρχείο δεν έχει συνταγές."); return; }
